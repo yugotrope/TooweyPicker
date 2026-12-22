@@ -31,6 +31,11 @@ jobs:
       - name: Check that the tag matches the version
         shell: bash
         run: node scripts/check-version.mjs "$GITHUB_REF_NAME"
+      - name: Take the release text from the changelog
+        shell: bash
+        run: |
+          mkdir release
+          node scripts/release-notes.mjs "$GITHUB_REF_NAME" > release/NOTES.md
       - run: bun install --frozen-lockfile
       - run: bun run lint
       - run: bun run test
@@ -42,7 +47,6 @@ jobs:
       - name: Collect the installers and their checksums
         shell: bash
         run: |
-          mkdir release
           cp src-tauri/target/release/bundle/nsis/*-setup.exe release/
           cp src-tauri/target/release/bundle/msi/*.msi release/
           cd release
@@ -75,7 +79,8 @@ jobs:
         run: |
           cd release
           sha256sum --check --strict SHA256SUMS.txt
+          # GitHub adds the list of merged pull requests below the notes.
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
             --title "TooweyPicker $GITHUB_REF_NAME" \
-            --notes "What changed: see [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md). The installers are not signed yet, so Windows may warn you before it runs them." \
+            --notes-file NOTES.md --generate-notes \
             -- *.exe *.msi SHA256SUMS.txt
