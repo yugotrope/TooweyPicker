@@ -64,7 +64,6 @@ beforeEach(() => {
   FakeRenderer.made.length = 0;
   mocks.fromUrl.mockReset();
   mocks.fromFile.mockReset();
-  vi.stubGlobal('fetch', vi.fn(async () => new Response(null)));
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -199,15 +198,6 @@ describe('a model that finishes loading late', () => {
     expect(mocks.fromUrl).toHaveBeenCalledTimes(1);
   });
 
-  it('does not start the download when it is removed during the probe', async () => {
-    const viewport = mount().create();
-    viewport.update(head());
-    viewport.dispose();
-    await settle();
-    expect(mocks.fromUrl).not.toHaveBeenCalled();
-    expect(fetch).toHaveBeenCalledTimes(1);
-  });
-
   it.each(['finish', 'fail'] as const)('ignores an import that will %s after dispose', async (end) => {
     const { create, calls } = mount();
     const load = pendingLoad();
@@ -253,6 +243,37 @@ describe('a model that finishes loading late', () => {
     await imports[0];
     expect(callbacks.onCustomModelError).toHaveBeenCalledTimes(1);
     expect(older.group.parent).not.toBeNull();
+  });
+});
+
+describe('the included head', () => {
+  const head = () => stateWith({ model: 'planar' });
+
+  // The installed app serves .glb files as text/html, because Tauri does not know the type.
+  it('is shown even when it is served as a web page', async () => {
+    const headers = { 'content-type': 'text/html' };
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { headers })));
+    const load = pendingLoad();
+    mocks.fromUrl.mockReturnValue(load.promise);
+    const viewport = mount().create();
+    viewport.update(head());
+    load.finish();
+    await settle();
+    expect(mocks.fromUrl.mock.calls.map(([url]) => url)).toEqual(['/models/asaro.glb']);
+    expect(load.group.parent).not.toBeNull();
+  });
+
+  it('is replaced by the simple head when it cannot be loaded', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    mocks.fromUrl.mockRejectedValue(new Error('missing'));
+    const viewport = mount().create();
+    viewport.update(head());
+    await settle();
+    viewport.update(stateWith({ model: 'sphere' }));
+    viewport.update(head());
+    await settle();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(mocks.fromUrl).toHaveBeenCalledTimes(1);
   });
 });
 
