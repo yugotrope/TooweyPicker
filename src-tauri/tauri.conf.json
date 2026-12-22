@@ -1,0 +1,82 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "TooweyPicker",
+  "version": "1.0.0",
+  "identifier": "com.toowey.picker",
+  "build": {
+    "beforeDevCommand": "bun run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "bun run build",
+    "frontendDist": "../dist",
+    "removeUnusedCommands": true
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "TooweyPicker",
+        "width": 352,
+        "height": 776,
+        "minWidth": 336,
+        "minHeight": 720,
+        "dragDropEnabled": false,
+        "resizable": true,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "transparent": false,
+        "skipTaskbar": false,
+        "shadow": true,
+        "visible": false
+      },
+      {
+        "label": "popup",
+        "title": "TooweyPicker Popup",
+        "url": "popup.html",
+        "width": 236,
+        "height": 274,
+        "resizable": false,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "transparent": false,
+        "skipTaskbar": true,
+        "shadow": true,
+        "visible": false
+      },
+      {
+        "label": "settings",
+        "title": "TooweyPicker Settings",
+        "url": "settings.html",
+        "width": 680,
+        "height": 496,
+        "resizable": false,
+        "decorations": false,
+        "alwaysOnTop": false,
+        "transparent": false,
+        "skipTaskbar": false,
+        "shadow": true,
+        "visible": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "publisher": "yugotrope",
+    "homepage": "https://github.com/yugotrope/TooweyPicker",
+    "copyright": "Copyright (c) 2026 yugotrope",
+    "license": "MIT",
+    "shortDescription": "3D lit color picker overlay for Clip Studio Paint",
+    "resources": {
+      "../LICENSE": "LICENSE.txt",
+      "../public/licenses/": "licenses/"
+    },
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/icon.ico"
+    ]
+  }
+}

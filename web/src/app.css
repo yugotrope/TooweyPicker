@@ -1,0 +1,440 @@
+@import 'tailwindcss' source('./');
+@source not './**/tests';
+/* Words that appear in the source as code, not as class names. */
+@source not inline('{blur,filter,container,backdrop-filter,transform,transition,shadow,ring,outline,border}');
+
+@font-face {
+  font-family: 'Schibsted Grotesk';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 900;
+  src: url('@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Interface grays carry no chroma, so the chrome never tints the color being judged. */
+:root {
+  color-scheme: dark;
+  --ground: oklch(0.17 0 0);
+  --panel: oklch(0.255 0 0);
+  --raised: oklch(0.335 0 0);
+  --line: oklch(0.37 0 0);
+  --edge: oklch(0.62 0 0);
+  --ink-2: oklch(0.755 0 0);
+  --ink: oklch(0.96 0 0);
+  --radius: 7px;
+  --dur-fast: 140ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --stage: 244px;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+  --ground: oklch(0.87 0 0);
+  --panel: oklch(0.975 0 0);
+  --raised: oklch(0.9 0 0);
+  --line: oklch(0.84 0 0);
+  --edge: oklch(0.56 0 0);
+  --ink-2: oklch(0.42 0 0);
+  --ink: oklch(0.19 0 0);
+}
+/* Mirrored by STAGE_QUERY in windows/main/main.tsx. */
+@media (max-height: 750px) {
+  :root {
+    --stage: 220px;
+  }
+}
+
+@theme {
+  --color-*: initial;
+  --text-*: initial;
+  --font-*: initial;
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-base: 14px;
+  --text-base--line-height: 20px;
+  --text-lg: 17px;
+  --text-lg--line-height: 22px;
+  --text-xl: 22px;
+  --text-xl--line-height: 28px;
+  --color-ok: oklch(0.7 0.15 150);
+}
+@theme inline {
+  --radius-ui: var(--radius);
+  --color-ground: var(--ground);
+  --color-panel: var(--panel);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-edge: var(--edge);
+  --color-ink-2: var(--ink-2);
+  --color-ink: var(--ink);
+}
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--ground);
+  }
+  body {
+    font-family: 'Schibsted Grotesk', system-ui, sans-serif;
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--ink);
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+  button {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 1px;
+  }
+  [inert] {
+    opacity: 0.4;
+  }
+  input[type='range'] {
+    appearance: none;
+    width: 100%;
+    min-width: 0;
+    height: 20px;
+    margin: 0;
+    background: transparent;
+    cursor: pointer;
+    touch-action: none;
+  }
+  input[type='range']::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(to right, var(--ink-2) var(--p, 50%), var(--line) var(--p, 50%));
+  }
+  input[type='range']::-webkit-slider-thumb {
+    appearance: none;
+    width: 8px;
+    height: 18px;
+    margin-top: -7px;
+    border: 0;
+    border-radius: 2px;
+    background: var(--ink);
+    box-shadow: 0 0 0 2px var(--ground);
+  }
+}
+
+@layer components {
+  /* Selection is carried by weight and an underline, never by hue. */
+  .pick {
+    padding: 4px 0;
+    white-space: nowrap;
+    color: var(--ink-2);
+  }
+  .pick:hover {
+    color: var(--ink);
+  }
+  .pick[aria-pressed='true'] {
+    font-weight: 700;
+    color: var(--ink);
+    box-shadow: inset 0 -2px 0 var(--ink);
+  }
+  /* Reserves the bold width, so neighbors do not shift when the choice changes. */
+  .steady {
+    display: inline-grid;
+    justify-items: center;
+  }
+  .steady::after {
+    content: attr(data-label);
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    font-weight: 700;
+  }
+  .seg {
+    display: inline-flex;
+    padding: 2px;
+    border-radius: var(--radius);
+    background: var(--raised);
+  }
+  .seg button {
+    padding: 3px 9px;
+    border-radius: calc(var(--radius) - 2px);
+    white-space: nowrap;
+    color: var(--ink-2);
+  }
+  .seg-tight button {
+    padding-inline: 6px;
+  }
+  .seg button:hover {
+    color: var(--ink);
+  }
+  .seg button[aria-pressed='true'] {
+    font-weight: 600;
+    background: var(--ink);
+    color: var(--ground);
+  }
+  .btn {
+    padding: 4px 10px;
+    border-radius: var(--radius);
+    white-space: nowrap;
+    background: var(--raised);
+    color: var(--ink);
+  }
+  .btn:hover {
+    background: var(--line);
+  }
+  .btn[aria-pressed='true'] {
+    background: var(--ink);
+    color: var(--ground);
+  }
+  .switch {
+    position: relative;
+    flex: none;
+    width: 34px;
+    height: 20px;
+    border-radius: 10px;
+    box-shadow: inset 0 0 0 1.5px var(--edge);
+  }
+  .switch::after {
+    content: '';
+    position: absolute;
+    top: 5px;
+    left: 5px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--edge);
+    transition:
+      left var(--dur-fast) var(--ease-out),
+      top var(--dur-fast) var(--ease-out);
+  }
+  .switch[aria-checked='true'] {
+    background: var(--ink);
+    box-shadow: none;
+  }
+  .switch[aria-checked='true']::after {
+    top: 3px;
+    left: 17px;
+    width: 14px;
+    height: 14px;
+    background: var(--ground);
+  }
+  .win,
+  .tool {
+    display: grid;
+    place-items: center;
+    border-radius: var(--radius);
+  }
+  .win {
+    width: 27px;
+    height: 30px;
+  }
+  .win:hover {
+    background: var(--line);
+  }
+  .tool {
+    width: 26px;
+    height: 26px;
+    color: var(--ink-2);
+  }
+  .tool:hover {
+    color: var(--ink);
+  }
+  .tool[aria-pressed='true'] {
+    background: var(--ink);
+    color: var(--panel);
+  }
+  .drag-region {
+    cursor: move;
+    -webkit-app-region: drag;
+  }
+  .drag-region > * {
+    pointer-events: none;
+  }
+  .field {
+    min-width: 0;
+    padding: 5px 8px;
+    border-radius: var(--radius);
+    background: var(--ground);
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--edge);
+    user-select: text;
+  }
+  .field::placeholder {
+    color: var(--ink-2);
+    opacity: 1;
+  }
+  .choice {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 4px 5px;
+    border-radius: var(--radius);
+    background: var(--raised);
+    color: var(--ink-2);
+  }
+  .choice:hover {
+    color: var(--ink);
+  }
+  .choice[aria-pressed='true'] {
+    font-weight: 700;
+    color: var(--ink);
+    box-shadow: inset 0 0 0 2px var(--ink);
+  }
+
+  /* Connection state is told apart by shape as well as by the label next to it. */
+  .csp-dot {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1.5px currentColor;
+  }
+  .csp-dot[data-state='connected'] {
+    background: var(--color-ok);
+    box-shadow: none;
+  }
+  .csp-dot[data-state='scanning'],
+  .csp-dot[data-state='connecting'] {
+    background: linear-gradient(to right, currentColor 50%, transparent 50%);
+    animation: csp-busy 900ms steps(2, end) infinite;
+  }
+  .csp-dot[data-state='error'] {
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .csp-dot[data-state='error']::after {
+    content: '!';
+    line-height: 8px;
+    font-weight: 800;
+  }
+
+  /* The gradient must not repeat, or a sliver of the far end shows at the left edge. */
+  .slider-track {
+    position: relative;
+    height: 16px;
+    border-radius: 2px;
+    background-repeat: no-repeat;
+    cursor: pointer;
+    touch-action: none;
+  }
+  .slider-thumb {
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    width: 8px;
+    margin-left: -4px;
+    border: 2px solid #111;
+    border-radius: 3px;
+    background: #fff;
+    pointer-events: none;
+  }
+  /* `--behind` is the surface under the scale, so the thumb keeps a gap on any color. */
+  .value-thumb {
+    position: absolute;
+    z-index: 10;
+    outline: 2px solid var(--ink);
+    box-shadow: 0 0 0 4px var(--behind, var(--panel));
+    pointer-events: none;
+  }
+  .palette-cursor {
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    margin: -10px 0 0 -10px;
+    border: 2.5px solid #fff;
+    border-radius: 50%;
+    box-shadow:
+      0 0 0 1.5px #111,
+      inset 0 0 0 1px #111;
+    pointer-events: none;
+  }
+
+  .viewport-canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: crosshair;
+    touch-action: none;
+  }
+  .viewport-canvas.blurred {
+    filter: blur(5px);
+  }
+  .light-handle {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    cursor: grab;
+    touch-action: none;
+  }
+  .angle-pad {
+    position: absolute;
+    top: 4px;
+    right: 12px;
+    display: grid;
+    grid-template-columns: repeat(3, 20px);
+    gap: 1px;
+    padding: 2px;
+    border-radius: 6px;
+    background: var(--panel);
+    box-shadow: 0 0 0 1px var(--edge);
+  }
+  .angle-pad button {
+    height: 20px;
+    border-radius: 4px;
+    font-size: 12px;
+    line-height: 20px;
+  }
+  .angle-pad button:hover {
+    background: var(--line);
+  }
+  .drop-overlay {
+    position: absolute;
+    inset: 8px;
+    display: grid;
+    place-items: center;
+    border-radius: 6px;
+    background: var(--panel);
+    box-shadow: inset 0 0 0 2px var(--ink);
+  }
+  .toast {
+    position: fixed;
+    inset: auto 12px 12px;
+    z-index: 20;
+    visibility: hidden;
+    padding: 8px 12px;
+    border-radius: 6px;
+    text-align: center;
+    background: var(--ink);
+    color: var(--ground);
+  }
+  .toast.show {
+    visibility: visible;
+  }
+}
+
+@keyframes csp-busy {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+html[data-window-inactive] *,
+html[data-window-inactive] *::before,
+html[data-window-inactive] *::after {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

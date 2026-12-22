@@ -1,0 +1,28 @@
+name: Feature request
+description: Suggest something new or a better way to do something
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do?
+      description: Describe what you are painting or trying to do, and what gets in your way today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+      description: A sketch or a picture is welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: other
+    attributes:
+      label: What do you do instead now?
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Would you like to help?
+      options:
+        - label: I would like to work on this myself.

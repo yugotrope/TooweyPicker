@@ -1,0 +1,47 @@
+{
+  "name": "toowey-picker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "3D lit color picker overlay for Clip Studio Paint",
+  "license": "MIT",
+  "author": "yugotrope",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yugotrope/TooweyPicker.git"
+  },
+  "type": "module",
+  "packageManager": "bun@1.5.0",
+  "scripts": {
+    "dev": "vite web",
+    "build": "tsc -p web && vite build web",
+    "test": "vitest run --root web",
+    "lint": "biome check web/src",
+    "licenses": "node scripts/third-party.mjs",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@fontsource-variable/schibsted-grotesk": "^5.3.1",
+    "@tauri-apps/api": "^2.5.0",
+    "immer": "^11.2.16",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.175.0",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@tailwindcss/vite": "^4.3.5",
+    "@tauri-apps/cli": "^2.5.0",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.175.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "happy-dom": "^21.0.4",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.8.0",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

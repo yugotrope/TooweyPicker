@@ -1,0 +1,69 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the report. Please search the existing issues first.
+        Security problems do not belong here: report them privately in the Security tab.
+        Issues are public, so check screenshots for anything private. Never post the QR code or address of Companion Mode.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens?
+      description: Say what you expected, too. A screenshot or short video helps.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we repeat it?
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. See ...
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: TooweyPicker version
+      description: Windows shows it in Settings > Apps > Installed apps.
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      description: Press Windows+R and enter winver.
+      placeholder: Windows 11, version 25H2
+    validations:
+      required: true
+  - type: input
+    id: csp
+    attributes:
+      label: Clip Studio Paint version
+      description: Include the edition, PRO or EX. Write "not used" if the bug happens without it.
+      placeholder: EX 4.0.3
+    validations:
+      required: true
+  - type: input
+    id: scaling
+    attributes:
+      label: Display scaling
+      description: From Windows Settings > System > Display. With several monitors, list each one.
+      placeholder: 150 % on the main monitor, 100 % on the second
+    validations:
+      required: true
+  - type: input
+    id: pen
+    attributes:
+      label: Pen or tablet
+      description: The model, and whether the bug also happens with a mouse.
+      placeholder: Wacom Intuos Pro M, also with a mouse
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?

@@ -1,0 +1,15 @@
+Asaro Head
+by AgentSCAD
+https://cults3d.com/en/3d-model/art/asaro-head
+
+Licensed under Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+https://creativecommons.org/licenses/by-sa/4.0/
+
+The Cults listing also carries the label "No AI".
+
+File: public/models/asaro.glb (served as /models/asaro.glb)
+Changes: the head, ears and base were combined in Blender and exported as one GLB file.
+The app centers, scales and shades the model when it is displayed.
+
+This adapted model is shared under the same license, CC BY-SA 4.0.
+AgentSCAD does not endorse TooweyPicker or this use of the model.
