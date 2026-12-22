@@ -69,9 +69,9 @@ TooweyPicker is under the [MIT License](LICENSE). By contributing, you agree tha
 ## Release (maintainer)
 
 1. Set the same version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`. Run `cargo check --manifest-path src-tauri/Cargo.toml` to update `src-tauri/Cargo.lock`, and `node scripts/check-version.mjs` to compare all four.
-2. Run `bun run licenses`, and describe the changes in `CHANGELOG.md`.
+2. Run `bun run licenses`, and describe the changes in `CHANGELOG.md`. That text becomes the top of the release page, so write it for users.
 3. Merge this to `main`, then go through [docs/TESTING.md](docs/TESTING.md).
-4. Push a tag with the same version, such as `v1.0.0`. The Release workflow builds the installers and creates a draft release.
-5. Download the installers from the draft and try them. Then publish the draft.
+4. Push a tag with the same version, such as `v1.0.0`. The Release workflow builds the installers and creates a draft release with the text from `CHANGELOG.md` and a list of the merged pull requests. The labels `enhancement` and `bug` sort that list.
+5. Download the installers from the draft and try them. Read the text once more, then publish the draft.
 
 If you run the workflow again for the same tag, delete the old draft first. Publish only installers made by the workflow. Ones built on your own PC contain folder names from it, such as your Windows user name.
