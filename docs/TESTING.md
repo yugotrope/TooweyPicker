@@ -12,6 +12,7 @@ To test a development build, quit any installed copy first and then start `bun r
 ## Installers
 
 - [ ] The `.exe` and the `.msi` both install on a PC or virtual machine without TooweyPicker, and the app starts.
+- [ ] In the installed app, **Head** shows the detailed head with ears, eyes and lips, not the simple blocky one.
 - [ ] The installed app has a `licenses` folder and `LICENSE.txt` next to it.
 - [ ] Installing over the previous version keeps the settings, presets and connection.
 - [ ] Uninstalling removes the app. In the `.exe` version, **Delete the application data** also removes the settings.

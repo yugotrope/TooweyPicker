@@ -39,7 +39,6 @@ beforeEach(() => {
   created.clear();
   FakeRenderer.made.length = 0;
   frames = fakeWindowFrames();
-  vi.stubGlobal('fetch', vi.fn(async () => new Response(null)));
   // Every element fills the same square, so 0..100 px is the whole range of a widget.
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 100, 100));
 });

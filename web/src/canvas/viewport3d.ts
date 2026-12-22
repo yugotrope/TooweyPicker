@@ -431,35 +431,22 @@ export class Viewport3D {
     if (this.externalAsaroChecked) return;
     this.externalAsaroChecked = true;
     const { signal } = this.teardown;
-    const candidates = [
-      '/models/asaro.glb',
-      '/models/asaro.obj',
-      '/models/asaro.gltf',
-      '/models/asaro.stl',
-    ];
-    for (const url of candidates) {
-      try {
-        const probe = await fetch(url, { method: 'HEAD' });
-        if (signal.aborted) return;
-        const ct = (probe.headers.get('content-type') ?? '').toLowerCase();
-        if (!probe.ok || ct.includes('text/html')) continue;
-        const group = await loadModelFromUrl(url, this.primaryMat);
-        if (signal.aborted) {
-          this.disposeGroupGeometries(group);
-          return;
-        }
-        this.externalAsaroGroup = group;
-        if (this.currentModelType === 'planar' && !this.customImportedGroup && this.latestState) {
-          this.swapPrimaryMesh(this.externalAsaroGroup);
-          this.update(this.latestState);
-        }
+    try {
+      // Do not check the content type first: Tauri serves .glb files as text/html in the installed app.
+      const group = await loadModelFromUrl('/models/asaro.glb', this.primaryMat);
+      if (signal.aborted) {
+        this.disposeGroupGeometries(group);
         return;
-      } catch (err) {
-        if (signal.aborted) return;
-        console.warn(`Could not load ${url}:`, err);
       }
+      this.externalAsaroGroup = group;
+      if (this.currentModelType === 'planar' && !this.customImportedGroup && this.latestState) {
+        this.swapPrimaryMesh(this.externalAsaroGroup);
+        this.update(this.latestState);
+      }
+    } catch (err) {
+      if (signal.aborted) return;
+      console.warn('Could not load the included head. Showing the simple one instead.', err);
     }
-    console.warn('No bundled Asaro model found in /models/, using fallback planar head.');
   }
 
   private disposeGroupGeometries(group: THREE.Group): void {
