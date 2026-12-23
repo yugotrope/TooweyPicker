@@ -2,6 +2,11 @@
 
 All notable changes to TooweyPicker are listed here. Version numbers follow [Semantic Versioning](https://semver.org).
 
+## 1.0.2
+
+- The **Sliders** tab is gone. The HSL and RGB sliders beside the wheel, mixer and presets do the same job. Its switch that kept value fixed went with it: use the **Luma Palette** to change hue and saturation at one value.
+- The mixer starts with new corner colors: peach, aqua, wine red and dark blue.
+
 ## 1.0.1
 
 - The app has a new, simpler icon: a plain letter T. It is a placeholder until the final icon is ready.

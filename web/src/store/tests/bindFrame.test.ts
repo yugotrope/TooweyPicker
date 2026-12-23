@@ -9,7 +9,6 @@ import {
   selectPaletteScale,
   selectPreset,
   selectRgbSliders,
-  selectSliders,
   selectValueScale,
   selectViewport,
   selectWheel,
@@ -89,7 +88,7 @@ describe('slices of the main window', () => {
     const { get } = setup();
     const slices = {
       viewport: selectViewport, wheel: selectWheel, palette: selectPalette, paletteScale: selectPaletteScale,
-      value: selectValueScale, numbers: selectHslSliders, sliders: selectSliders, mixer: selectMixer,
+      value: selectValueScale, numbers: selectHslSliders, mixer: selectMixer,
       preset: selectPreset(0),
     };
     const shownOn = (tab: PickerTab) => {
@@ -97,7 +96,6 @@ describe('slices of the main window', () => {
       return Object.entries(slices).filter(([, select]) => select(get()) !== null).map(([name]) => name);
     };
     expect(shownOn('luma')).toEqual(['viewport', 'palette', 'paletteScale']);
-    expect(shownOn('sliders')).toEqual(['viewport', 'sliders']);
     expect(shownOn('wheel')).toEqual(['viewport', 'wheel', 'value', 'numbers']);
     expect(shownOn('mixer')).toEqual(['viewport', 'value', 'numbers', 'mixer']);
     expect(shownOn('presets')).toEqual(['viewport', 'value', 'numbers', 'preset']);
@@ -129,15 +127,15 @@ describe('slices of the main window', () => {
 
   it('repaints the wheel and sliders for an edit that leaves RGB the same', () => {
     const { get, painted } = countPaints();
-    painted(() => get().applySliderColor(GRAY, 200, false, 's'));
-    expect(painted(() => get().applySliderColor(GRAY, 200, false, 's'))).toEqual(
+    painted(() => get().applySliderColor(GRAY, 200, false));
+    expect(painted(() => get().applySliderColor(GRAY, 200, false))).toEqual(
       expect.arrayContaining(['wheel', 'sliders'])
     );
   });
 
   it('paints the one slider group on screen, when it appears and when the hue changes', () => {
     const { store, get, frame, tick } = setup();
-    const groups = { hsl: selectHslSliders, rgb: selectRgbSliders, all: selectSliders };
+    const groups = { hsl: selectHslSliders, rgb: selectRgbSliders };
     const painted: string[] = [];
     for (const [name, select] of Object.entries(groups)) {
       bindFrame(store, select, () => painted.push(name), frame);
@@ -151,10 +149,9 @@ describe('slices of the main window', () => {
     expect(painted).toEqual(['hsl']);
     expect(after(() => get().setNumbers('rgb'))).toEqual(['rgb']);
     expect(after(() => get().openTab('mixer'))).toEqual([]);
-    expect(after(() => get().openTab('sliders'))).toEqual(['all']);
-    expect(after(() => get().setNumbers('hsl'))).toEqual([]);
-    expect(after(() => get().applySliderColor(GRAY, 10, false, 'h'))).toEqual(['all']);
+    expect(after(() => get().applySliderColor(GRAY, 10, false))).toEqual(['rgb']);
     expect(after(() => get().openTab('luma'))).toEqual([]);
+    expect(after(() => get().setNumbers('hsl'))).toEqual([]);
     expect(after(() => get().openTab('presets'))).toEqual(['hsl']);
   });
 

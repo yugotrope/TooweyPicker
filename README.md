@@ -56,7 +56,7 @@ Colors go both ways. Drag here and Clip Studio Paint follows. Pick there and Too
 
 </td>
 <td width="50%" align="center">
-  <img src="docs/images/sliders.png" alt="Sliders for hue, saturation, lightness, red, green and blue, with a switch that sends colors while dragging" width="100%" />
+  <img src="docs/images/wheel.png" alt="A color wheel in the same layout as the one in Clip Studio Paint, with sliders beside it and a switch that sends colors while dragging" width="100%" />
 </td>
 </tr>
 <tr>
@@ -68,7 +68,7 @@ Every color at one value, side by side. Change the hue without making your paint
 
 </td>
 <td width="50%" align="center">
-  <img src="docs/images/luma-palette.png" alt="All colors with the value 53 as one shape, with a value scale beside it" width="100%" />
+  <img src="docs/images/luma-palette.png" alt="All colors with the value 55 as one shape, with a value scale beside it" width="100%" />
 </td>
 </tr>
 <tr>
@@ -80,7 +80,7 @@ Choose four corner colors and pick from the 64 blends between them.
 
 </td>
 <td width="50%" align="center">
-  <img src="docs/images/mixer.png" alt="An 8 by 8 grid that blends teal, pink, dark blue and purple" width="100%" />
+  <img src="docs/images/mixer.png" alt="An 8 by 8 grid that blends peach, aqua, wine red and dark blue" width="100%" />
 </td>
 </tr>
 <tr>
@@ -121,7 +121,7 @@ Choose how the small picker looks and what opens it, change the shortcuts, and s
 - **Color tools**
   - **Wheel**: a hue ring laid out like the one in Clip Studio Paint, with a **Triangle** (HSL) or **Square** (HSV).
   - **Luma Palette (OKLab)**: every color at one perceived value, as **Focused** (the exact shape of the available colors) or **Full** (stretched to the whole square), with a value scale beside it.
-  - **Sliders**: H, S, L, R, G and B, also with the keyboard (`Arrow` = 1 step, `Shift+Arrow` = 10 steps, `Home` and `End`). A switch keeps value fixed while hue and saturation change.
+  - **HSL** and **RGB** sliders beside the wheel, mixer and presets, also with the keyboard (`Arrow` = 1 step, `Shift+Arrow` = 10 steps, `Home` and `End`).
   - **Mixer**: an 8×8 blend of four corner colors that you can edit.
   - **Presets**: 6 slots. Click one to load it (**Both**, **Mat** or **Light**). Press **Save** and then a slot to store the current look.
   - An editable `#HEX` field, and a swatch that brings the previous color back.
@@ -160,7 +160,7 @@ You need Windows 10 or 11 (64-bit) and a version of Clip Studio Paint for Window
 To check that the file arrived unchanged, compare its checksum with `SHA256SUMS.txt` from the same release:
 
 ```powershell
-Get-FileHash .\TooweyPicker_1.0.1_x64-setup.exe
+Get-FileHash .\TooweyPicker_1.0.2_x64-setup.exe
 ```
 
 You can also [build it yourself](#development).

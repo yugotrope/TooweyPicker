@@ -9,7 +9,6 @@ import {
 } from '../../color/colorMemory';
 import { sliderKeyValue } from '../../components/drag';
 import { useDrag } from '../../components/useDrag';
-import { isValueLocked } from '../../pickerTabs';
 import type { AppData, StoreProps } from '../../store/appStore';
 import { useBindFrame } from '../../store/useBindFrame';
 
@@ -27,10 +26,9 @@ interface ColorSliderProps extends StoreProps {
   memory: SliderMemory;
   channel: SliderChannel;
   select: (state: AppData) => Pick<AppData, 'currentColor' | 'hueCache'> | null;
-  longLabel?: boolean;
 }
 
-function ColorSlider({ store, memory, channel, select, longLabel }: ColorSliderProps) {
+function ColorSlider({ store, memory, channel, select }: ColorSliderProps) {
   const { name, max } = CHANNELS[channel];
   const track = useRef<HTMLDivElement>(null);
   const thumb = useRef<HTMLDivElement>(null);
@@ -47,10 +45,8 @@ function ColorSlider({ store, memory, channel, select, longLabel }: ColorSliderP
   });
 
   const edit = (t: number, commit: boolean) => {
-    const { view, lockedOklabL, applySliderColor } = store.getState();
-    const lockedL = isValueLocked(view) ? lockedOklabL : null;
-    memory.current = editSliderChannel(memory.current, channel, t, lockedL);
-    applySliderColor(memory.current.rgb, memory.current.hue, commit, channel);
+    memory.current = editSliderChannel(memory.current, channel, t);
+    store.getState().applySliderColor(memory.current.rgb, memory.current.hue, commit);
   };
   useDrag(track, (x, _y, commit) => edit(x, commit));
   const onKeyDown = (e: KeyboardEvent) => {
@@ -62,9 +58,7 @@ function ColorSlider({ store, memory, channel, select, longLabel }: ColorSliderP
 
   return (
     <div className="flex items-center gap-2">
-      <span className={longLabel ? 'w-20 text-ink-2' : 'w-3 text-ink-2'}>
-        {longLabel ? name : channel.toUpperCase()}
-      </span>
+      <span className="w-3 text-ink-2">{channel.toUpperCase()}</span>
       <div
         className="slider-track flex-1"
         tabIndex={0}

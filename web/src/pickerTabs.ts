@@ -1,13 +1,11 @@
 import type { ColorTarget, LightId, PickerMode } from './state';
 
-export type PickerTab = 'wheel' | 'luma' | 'sliders' | 'mixer' | 'presets';
+export type PickerTab = 'wheel' | 'luma' | 'mixer' | 'presets';
 
 /** Which tab is open, kept apart from the wheel or palette choice that the popup shares. */
 export interface PickerView {
   tab: PickerTab;
   mode: PickerMode;
-  /** The Sliders tab's own switch: H and S edits hold the current value. */
-  keepValue: boolean;
 }
 
 /** The tabs that share one pane, with small sliders and a value scale next to what they show. */
@@ -15,10 +13,7 @@ export const COMPACT_TABS: readonly PickerTab[] = ['wheel', 'mixer', 'presets'];
 
 /** Only the wheel and palette tabs change `mode`, so the others never switch the popup's view. */
 export function openTab(view: PickerView, tab: PickerTab): PickerView {
-  if (tab === 'wheel' || tab === 'luma') {
-    return { tab, mode: tab, keepValue: tab === 'luma' };
-  }
-  return { ...view, tab };
+  return tab === 'wheel' || tab === 'luma' ? { tab, mode: tab } : { ...view, tab };
 }
 
 /** A wheel or palette choice made in the popup or in Settings. It never closes another tab. */
@@ -27,8 +22,8 @@ export function applySharedMode(view: PickerView, mode: PickerMode): PickerView 
   return { ...view, mode };
 }
 
-export function isValueLocked({ tab, keepValue }: PickerView): boolean {
-  return tab === 'luma' || (tab === 'sliders' && keepValue);
+export function isValueLocked({ tab }: PickerView): boolean {
+  return tab === 'luma';
 }
 
 const LIGHT_IDS: readonly LightId[] = ['key', 'sky', 'back', 'rim'];

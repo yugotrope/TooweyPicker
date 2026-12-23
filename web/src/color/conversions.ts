@@ -240,12 +240,6 @@ export function clampOklabToSrgbAtL(L: number, a: number, b: number): { lab: OKL
   };
 }
 
-/** Moves a color to OKLab lightness `L`, reducing chroma only as far as sRGB requires. */
-export function projectToOklabL(rgb: RGB, L: number): RGB {
-  const { a, b } = rgbToOklab(rgb);
-  return clampOklabToSrgbAtL(L, a, b).rgb;
-}
-
 export function rgbToCss({ r, g, b }: RGB): string {
   return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
 }

@@ -223,16 +223,14 @@ describe('previous color', () => {
 });
 
 describe('value lock', () => {
-  it('holds L for hue, saturation and palette edits, and follows the rest', () => {
+  it('holds L for palette edits, and follows the rest', () => {
     const { get } = setup();
     get().openTab('luma');
     const locked = get().lockedOklabL;
     expect(locked).toBeCloseTo(rgbToOklab(get().currentColor).L, 10);
-    get().applySliderColor(RED, 355, true, 'h');
-    get().applySliderColor(BLUE, 235, true, 's');
     get().applyColorToActiveTarget(RED, { commit: true, keepLockedL: true });
     expect(get().lockedOklabL).toBe(locked);
-    get().applySliderColor(BLUE, 235, true, 'l');
+    get().applySliderColor(BLUE, 235, true);
     expect(get().lockedOklabL).toBeCloseTo(rgbToOklab(BLUE).L, 10);
     get().applyValue(0.4, RED, true);
     expect(get().lockedOklabL).toBe(0.4);
@@ -242,11 +240,11 @@ describe('value lock', () => {
     const { get } = setup();
     get().openTab('luma');
     get().applyValue(0.4, RED, true);
-    get().openTab('sliders');
+    get().openTab('luma');
     expect(get().lockedOklabL).toBe(0.4);
-    get().toggleKeepValue();
+    get().openTab('mixer');
     expect(get().lockedOklabL).toBe(0.4);
-    get().toggleKeepValue();
+    get().openTab('luma');
     expect(get().lockedOklabL).toBeCloseTo(rgbToOklab(RED).L, 10);
   });
 });
@@ -254,7 +252,7 @@ describe('value lock', () => {
 describe('tabs and shared choices', () => {
   it('tell the popup about a tab only when the shared mode changes', () => {
     const { get, bridge } = setup();
-    get().openTab('sliders');
+    get().openTab('presets');
     get().openTab('mixer');
     get().openTab('wheel');
     expect(bridge.broadcastPickerPrefs).not.toHaveBeenCalled();
@@ -267,13 +265,13 @@ describe('tabs and shared choices', () => {
 
   it('follow the popup without sending its choice back', () => {
     const { get, bridge } = setup();
-    get().openTab('sliders');
+    get().openTab('mixer');
     const prefs = { valueLocked: true, wheelShape: 'square', lumaMode: 'full' } as const;
     get().receivePickerPrefs({ source: 'main', ...prefs });
     expect(get().wheelShape).toBe('triangle');
     get().receivePickerPrefs({ source: 'popup', ...prefs });
     expect(get()).toMatchObject({ wheelShape: 'square', lumaMode: 'full' });
-    expect(get().view).toMatchObject({ tab: 'sliders', mode: 'luma' });
+    expect(get().view).toMatchObject({ tab: 'mixer', mode: 'luma' });
     expect(bridge.broadcastPickerPrefs).not.toHaveBeenCalled();
   });
 

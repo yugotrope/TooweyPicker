@@ -72,7 +72,6 @@ const selectNumbers = (numbers: NumberMode) =>
   onTabs(COMPACT_TABS, (s) => (s.numbers === numbers ? sliderColor(s) : null));
 export const selectHslSliders = selectNumbers('hsl');
 export const selectRgbSliders = selectNumbers('rgb');
-export const selectSliders = onTabs(['sliders'], sliderColor);
 
 export const selectMixer = onTabs(['mixer'], (s) => s.mixerCorners);
 

@@ -153,8 +153,8 @@ Callers post to the `Inbox` and return at once, also from a hook. One worker thr
 
 - **Keep unquantized values.** HSL or HSV re-derived from 8-bit RGB loses hue and saturation near black, white and gray. Sliders, the wheel and the value scale keep what the user dialed in (`HslMemory`, `SvMemory`, `ValueMemory`) for as long as the incoming RGB is the color they produced, and resync on any other color. `main.tsx` creates these memories and passes them down, so no remount resets them.
 - `state.hueCache` carries hue through grays, and `state.saturationCache` carries HSV saturation through black. Use `resolveStableHue` and `resolveSaturation` rather than reading them straight from RGB.
-- **Value Lock keeps `state.lockedOklabL` fixed.** H and S edits project onto it with `projectToOklabL`; L, R, G, B and hex edits, and colors arriving from outside, move it (`editUpdatesLockedL`).
-- **An open tab is not a lock.** `PickerView` holds the tab, the wheel or palette mode shared with the popup, and the Sliders switch; `isValueLocked` derives the lock. Only the Wheel and Luma Palette tabs change the shared mode, so opening Sliders, Mixer or Presets never switches the popup.
+- **Value Lock keeps `state.lockedOklabL` fixed** while the Luma Palette tab is open. Palette edits hold it (`keepLockedL`); hex edits, and colors arriving from outside, move it.
+- **An open tab is not a lock.** `PickerView` holds the tab and the wheel or palette mode shared with the popup; `isValueLocked` derives the lock. Only the Wheel and Luma Palette tabs change the shared mode, so opening Mixer or Presets never switches the popup.
 - Value on screen is always `lockedOklabL`. In the Full palette with strong color on, the scale moves along luma instead, so its thumb position and number can differ.
 - Gamut clamping reduces chroma at constant lightness (`clampOklabToSrgbAtL`). Clamping RGB channels directly shifts the value.
 - The hue ring matches CSP: red at 10 o'clock (`CSP_HUE_OFFSET_DEG = -150`), clockwise.

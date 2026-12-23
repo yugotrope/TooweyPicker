@@ -4,9 +4,9 @@ import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSliderMemory } from '../../../color/colorMemory';
 import { frame } from '../../../store/frame';
-import { selectHslSliders, selectSliders } from '../../../store/slices';
+import { selectHslSliders, selectRgbSliders } from '../../../store/slices';
 import { fakeWindowFrames, setup } from '../../../store/tests/fakes';
-import { pointer, press } from '../../../tests/dom';
+import { pointer } from '../../../tests/dom';
 import { ColorSliders } from '../ColorSliders';
 
 const BLACK = { r: 0, g: 0, b: 0 };
@@ -21,24 +21,19 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** The group next to the wheel and the one of the Sliders tab. */
+/** Both groups. Only the one that `numbers` names is painted. */
 function mount() {
   const main = setup({ frame });
   const shared = { store: main.store, memory: createSliderMemory() };
   const view = render(
     <StrictMode>
       <ColorSliders {...shared} channels={['h', 's', 'l']} select={selectHslSliders} />
-      <ColorSliders
-        {...shared}
-        channels={['h', 's', 'l', 'r', 'g', 'b']}
-        select={selectSliders}
-        longLabel
-      />
+      <ColorSliders {...shared} channels={['r', 'g', 'b']} select={selectRgbSliders} />
     </StrictMode>
   );
   const tracks = screen.getAllByRole('slider');
-  const [hue, saturation, lightness, ...full] = tracks;
-  return { ...main, ...view, tracks, hue, saturation, lightness, full };
+  const [hue, saturation, lightness, ...rgb] = tracks;
+  return { ...main, ...view, tracks, hue, saturation, lightness, rgb };
 }
 
 const paint = () => act(frames.tick);
@@ -47,18 +42,18 @@ const numberOf = (track: Element) => track.nextElementSibling!.textContent;
 const at = (clientX: number) => ({ clientX });
 
 describe('color sliders', () => {
-  it('are named, in short or in full', () => {
-    const { tracks, full } = mount();
+  it('are named, with a letter beside them', () => {
+    const { tracks, rgb } = mount();
     const read = (name: string) => tracks.map((track) => track.getAttribute(name));
     const names = ['Hue', 'Saturation', 'Lightness', 'Red', 'Green', 'Blue'];
-    expect(read('aria-label')).toEqual([...names.slice(0, 3), ...names]);
-    expect(read('aria-valuemin')).toEqual(Array(9).fill('0'));
-    expect(read('aria-valuemax')).toEqual(['360', '100', '100', '360', '100', '100', '255', '255', '255']);
-    expect(read('tabindex')).toEqual(Array(9).fill('0'));
-    expect(tracks.map((track) => track.previousElementSibling!.textContent)).toEqual(['H', 'S', 'L', ...names]);
+    expect(read('aria-label')).toEqual(names);
+    expect(read('aria-valuemin')).toEqual(Array(6).fill('0'));
+    expect(read('aria-valuemax')).toEqual(['360', '100', '100', '255', '255', '255']);
+    expect(read('tabindex')).toEqual(Array(6).fill('0'));
+    expect(tracks.map((track) => track.previousElementSibling!.textContent)).toEqual(['H', 'S', 'L', 'R', 'G', 'B']);
     expect(tracks.slice(0, 3).map((track) => track.getAttribute('aria-valuenow'))).toEqual(['262', '55', '56']);
-    // Its tab is closed.
-    expect(full[0].hasAttribute('aria-valuenow')).toBe(false);
+    // RGB is not chosen.
+    expect(rgb[0].hasAttribute('aria-valuenow')).toBe(false);
   });
 
   it('follow a saturation drag at black, where RGB never changes', () => {
@@ -73,23 +68,27 @@ describe('color sliders', () => {
     expect(get().currentColor).toEqual(BLACK);
   });
 
-  it('show an edit of one group in the other, down to what RGB cannot hold', () => {
-    const { get, hue, saturation, full } = mount();
+  it('show an edit of one group in the other, and keep what RGB cannot hold', () => {
+    const { get, hue, saturation, lightness, rgb } = mount();
     act(() => get().applyColorToActiveTarget(BLACK, { commit: true }));
     act(() => pointer(saturation, 'pointerdown', at(70)));
     act(() => pointer(saturation, 'pointerup', at(70)));
     act(() => pointer(hue, 'pointerdown', at(25)));
     act(() => pointer(hue, 'pointerup', at(25)));
-    act(() => get().openTab('sliders'));
+    act(() => get().setNumbers('rgb'));
     paint();
-    expect(full.map(numberOf)).toEqual(['90', '70', '0', '0', '0', '0']);
+    expect(rgb.map(numberOf)).toEqual(['0', '0', '0']);
+    act(() => get().setNumbers('hsl'));
+    paint();
+    expect([hue, saturation].map(numberOf)).toEqual(['90', '70']);
 
-    act(() => pointer(full[1], 'pointerdown', at(35)));
-    act(() => pointer(full[1], 'pointerup', at(35)));
-    expect(numberOf(saturation)).toBe('70');
-    act(() => get().openTab('mixer'));
+    act(() => get().setNumbers('rgb'));
     paint();
-    expect([hue, saturation].map(numberOf)).toEqual(['90', '35']);
+    act(() => pointer(rgb[0], 'pointerdown', at(100)));
+    act(() => pointer(rgb[0], 'pointerup', at(100)));
+    act(() => get().setNumbers('hsl'));
+    paint();
+    expect([hue, saturation, lightness].map(numberOf)).toEqual(['0', '100', '50']);
   });
 
   it('paint the track, the thumb and the number together', () => {
@@ -122,27 +121,6 @@ describe('color sliders', () => {
     });
     expect(seen).toEqual(['0', '1', '11', '10', '360', '350']);
     expect(bridge.pushColor).toHaveBeenCalledTimes(6);
-  });
-
-  it('hold a locked value for hue and saturation only', () => {
-    const { get, full } = mount();
-    act(() => get().openTab('luma'));
-    act(() => get().openTab('sliders'));
-    const L = get().lockedOklabL;
-    act(() => press(full[0], 'Home'));
-    act(() => press(full[1], 'End'));
-    expect(get().lockedOklabL).toBe(L);
-    const locked = get().currentColor;
-    act(() => press(full[2], 'End'));
-    expect(get().lockedOklabL).toBeCloseTo(1, 3);
-
-    act(() => get().toggleKeepValue());
-    act(() => get().receiveCspColor({ r: 128, g: 82, b: 205 }));
-    paint();
-    act(() => press(full[0], 'Home'));
-    act(() => press(full[1], 'End'));
-    expect(get().lockedOklabL).not.toBeCloseTo(L, 2);
-    expect(get().currentColor).not.toEqual(locked);
   });
 
   it('report nothing more when they are removed during a drag', () => {

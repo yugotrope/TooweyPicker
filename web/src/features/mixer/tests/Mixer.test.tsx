@@ -44,7 +44,7 @@ describe('mixer', () => {
     const places = ['top left', 'top right', 'bottom left', 'bottom right'];
     expect([0, 7, 56, 63].map((i) => colorOf(cells[i]))).toEqual(places.map((place) => colorOf(corner(place))));
     expect(places.map((place) => colorOf(corner(place)))).toEqual([
-      'rgb(255, 220, 48)', 'rgb(255, 48, 148)', 'rgb(42, 48, 78)', 'rgb(112, 38, 205)',
+      'rgb(255, 196, 140)', 'rgb(72, 202, 208)', 'rgb(110, 28, 62)', 'rgb(30, 50, 120)',
     ]);
     expect(corner('top left').title).toBe('Edit the top left corner');
   });
