@@ -160,7 +160,7 @@ You need Windows 10 or 11 (64-bit) and a version of Clip Studio Paint for Window
 To check that the file arrived unchanged, compare its checksum with `SHA256SUMS.txt` from the same release:
 
 ```powershell
-Get-FileHash .\TooweyPicker_1.0.0_x64-setup.exe
+Get-FileHash .\TooweyPicker_1.0.1_x64-setup.exe
 ```
 
 You can also [build it yourself](#development).
