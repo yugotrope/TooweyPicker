@@ -1,7 +1,7 @@
 import { subscribeWithSelector } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
 import { createStore } from 'zustand/vanilla';
-import { type SliderChannel, editUpdatesLockedL, resolveSaturation } from '../color/colorMemory';
+import { resolveSaturation } from '../color/colorMemory';
 import { type RGB, rgbToOklab } from '../color/conversions';
 import type { LumaPaletteMode } from '../color/oklabSlice';
 import { resolveStableHue } from '../color/wheelMath';
@@ -63,7 +63,7 @@ interface AppActions {
   applyColorToActiveTarget: (rgb: RGB, edit: ColorEdit) => void;
   /** A value scale edit: `L` is the new locked value. */
   applyValue: (L: number, rgb: RGB, commit: boolean) => void;
-  applySliderColor: (rgb: RGB, hue: number, commit: boolean, source: SliderChannel) => void;
+  applySliderColor: (rgb: RGB, hue: number, commit: boolean) => void;
   sampleColor: (rgb: RGB, commit: boolean) => void;
   pickMix: (rgb: RGB) => void;
   restorePreviousColor: () => void;
@@ -78,7 +78,6 @@ interface AppActions {
   applyAppSettings: (next: AppSettings) => void;
 
   openTab: (tab: PickerTab) => void;
-  toggleKeepValue: () => void;
   setNumbers: (numbers: NumberMode) => void;
   setWheelShape: (shape: WheelShape) => void;
   setLumaMode: (mode: LumaPaletteMode) => void;
@@ -170,7 +169,7 @@ function createInitialData(): AppData {
   const state = createInitialState();
   return {
     ...state,
-    view: { tab: 'wheel', mode: 'wheel', keepValue: false },
+    view: { tab: 'wheel', mode: 'wheel' },
     numbers: 'hsl',
     presetPart: 'both',
     savingPreset: false,
@@ -313,12 +312,7 @@ export function createAppStore({ bridge, frame }: AppStoreDeps) {
             applyEdit(rgb, { commit, keepLockedL: true }, (state) => {
               state.lockedOklabL = L;
             }),
-          applySliderColor: (rgb, hue, commit, source) =>
-            applyEdit(rgb, {
-              commit,
-              hue,
-              keepLockedL: isValueLocked(get().view) && !editUpdatesLockedL(source),
-            }),
+          applySliderColor: (rgb, hue, commit) => applyEdit(rgb, { commit, hue }),
           sampleColor: (rgb, commit) => applyEdit(rgb, { commit }, selectDirect),
           pickMix: (rgb) =>
             applyEdit(rgb, { commit: true }, (state) => {
@@ -381,8 +375,6 @@ export function createAppStore({ bridge, frame }: AppStoreDeps) {
             set((state) => changeView(state, openTab(state.view, tab)));
             if (get().view.mode !== mode) broadcastPrefs();
           },
-          toggleKeepValue: () =>
-            set((state) => changeView(state, { ...state.view, keepValue: !state.view.keepValue })),
           setNumbers: (numbers) => set({ numbers }),
           setWheelShape: (wheelShape) => {
             set({ wheelShape });

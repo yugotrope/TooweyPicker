@@ -14,12 +14,10 @@ import type { StoreProps } from '../../store/appStore';
 import type { GestureHandlers } from '../../store/useGestureStart';
 import { CompactPane } from './CompactPane';
 import { PalettePane } from './PalettePane';
-import { SlidersPane } from './SlidersPane';
 
 const TABS: [tab: PickerTab, label: string][] = [
   ['wheel', 'Wheel'],
   ['luma', 'Luma Palette'],
-  ['sliders', 'Sliders'],
   ['mixer', 'Mixer'],
   ['presets', 'Presets'],
 ];
@@ -100,7 +98,6 @@ export function ColorPanel({
           valueEditor={valueEditor}
           viewport={viewport}
         />
-        <SlidersPane store={store} memory={sliderMemory} />
       </div>
       <SendRow store={store} />
     </section>

@@ -3,7 +3,6 @@ import {
   type RGB,
   clamp,
   hslToRgb,
-  projectToOklabL,
   rgbToCss,
   rgbToHsl,
   rgbToHsv,
@@ -19,7 +18,7 @@ export type SliderChannel = 'h' | 's' | 'l' | 'r' | 'g' | 'b';
 export interface HslMemory {
   hsl: HSL;
   rgb: RGB;
-  /** Hue published alongside `rgb`; differs from `hsl.h` when Value Lock projected the color. */
+  /** Hue published alongside `rgb`. */
   hue: number;
 }
 
@@ -53,15 +52,8 @@ export function createSliderMemory(): SliderMemory {
   return { current: resolveHslMemory(null, { r: 128, g: 82, b: 205 }, 262) };
 }
 
-/**
- * Moves one slider to `t` (0..1). With `lockedL` set, H and S edits land on that OKLab lightness.
- */
-export function editSliderChannel(
-  memory: HslMemory,
-  channel: SliderChannel,
-  t: number,
-  lockedL: number | null
-): HslMemory {
+/** Moves one slider to `t` (0..1). */
+export function editSliderChannel(memory: HslMemory, channel: SliderChannel, t: number): HslMemory {
   const tn = clamp(t, 0, 1);
 
   if (channel === 'r' || channel === 'g' || channel === 'b') {
@@ -71,27 +63,17 @@ export function editSliderChannel(
   }
 
   const hsl = { ...memory.hsl, [channel]: tn * (channel === 'h' ? 360 : 100) };
-  const rgb = hslToRgb(hsl);
-  if (lockedL === null || channel === 'l') {
-    return { hsl, rgb, hue: hsl.h };
-  }
-  const projected = projectToOklabL(rgb, lockedL);
-  return { hsl, rgb: projected, hue: resolveStableHue(projected, hsl.h) };
-}
-
-/** HSL for the slider thumbs: a projected color shows its real lightness, not the dialled one. */
-export function displayedHsl({ hsl, rgb }: HslMemory): HSL {
-  return sameRgb(hslToRgb(hsl), rgb) ? hsl : { ...hsl, l: rgbToHsl(rgb).l };
+  return { hsl, rgb: hslToRgb(hsl), hue: hsl.h };
 }
 
 export function channelValue(memory: HslMemory, channel: SliderChannel): number {
-  if (channel === 'h' || channel === 's' || channel === 'l') return displayedHsl(memory)[channel];
+  if (channel === 'h' || channel === 's' || channel === 'l') return memory.hsl[channel];
   return memory.rgb[channel];
 }
 
 /** What a slider's track shows: the color at each place along it. */
 export function channelGradient(memory: HslMemory, channel: SliderChannel): string {
-  const hsl = displayedHsl(memory);
+  const { hsl } = memory;
   const at = (t: number): RGB => {
     if (channel === 'h') return hslToRgb({ ...hsl, h: t * 360 });
     if (channel === 's') return hslToRgb({ ...hsl, s: t * 100 });
@@ -102,10 +84,6 @@ export function channelGradient(memory: HslMemory, channel: SliderChannel): stri
   const stops = { h: 6, s: 1, l: 2, r: 1, g: 1, b: 1 }[channel];
   const colors = Array.from({ length: stops + 1 }, (_, i) => rgbToCss(at(i / stops)));
   return `linear-gradient(to right, ${colors.join(', ')})`;
-}
-
-export function editUpdatesLockedL(source: SliderChannel): boolean {
-  return source !== 'h' && source !== 's';
 }
 
 interface SvMemory {

@@ -10,13 +10,13 @@ import {
   openTab,
 } from '../pickerTabs';
 
-const WHEEL: PickerView = { tab: 'wheel', mode: 'wheel', keepValue: false };
-const LUMA: PickerView = { tab: 'luma', mode: 'luma', keepValue: true };
+const WHEEL: PickerView = { tab: 'wheel', mode: 'wheel' };
+const LUMA: PickerView = { tab: 'luma', mode: 'luma' };
 
 describe('picker tabs and Value Lock', () => {
-  it('never changes the mode shared with the popup when Sliders, Mixer or Presets opens', () => {
+  it('never changes the mode shared with the popup when Mixer or Presets opens', () => {
     for (const from of [WHEEL, LUMA]) {
-      for (const tab of ['sliders', 'mixer', 'presets'] as PickerTab[]) {
+      for (const tab of ['mixer', 'presets'] as PickerTab[]) {
         expect(openTab(from, tab)).toEqual({ ...from, tab });
       }
     }
@@ -24,24 +24,17 @@ describe('picker tabs and Value Lock', () => {
     expect(openTab(LUMA, 'wheel').mode).toBe('wheel');
   });
 
-  it('locks the value on the palette, and on Sliders only while its switch is on', () => {
+  it('locks the value only on the palette', () => {
     expect(isValueLocked(WHEEL)).toBe(false);
     expect(isValueLocked(LUMA)).toBe(true);
-    expect(isValueLocked(openTab(LUMA, 'sliders'))).toBe(true);
-    expect(isValueLocked(openTab(WHEEL, 'sliders'))).toBe(false);
     expect(isValueLocked(openTab(LUMA, 'mixer'))).toBe(false);
-  });
-
-  it('keeps the Sliders switch across Mixer and Presets', () => {
-    const on = { ...openTab(WHEEL, 'sliders'), keepValue: true };
-    expect(isValueLocked(openTab(openTab(on, 'mixer'), 'sliders'))).toBe(true);
   });
 
   it('follows a mode change from another window without closing the open tab', () => {
     expect(applySharedMode(WHEEL, 'luma')).toEqual(LUMA);
-    const sliders = openTab(WHEEL, 'sliders');
-    expect(applySharedMode(sliders, 'luma')).toEqual({ ...sliders, mode: 'luma' });
-    expect(isValueLocked(applySharedMode(sliders, 'luma'))).toBe(false);
+    const mixer = openTab(WHEEL, 'mixer');
+    expect(applySharedMode(mixer, 'luma')).toEqual({ ...mixer, mode: 'luma' });
+    expect(isValueLocked(applySharedMode(mixer, 'luma'))).toBe(false);
   });
 });
 

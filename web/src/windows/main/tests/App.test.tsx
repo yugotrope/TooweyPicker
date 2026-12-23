@@ -112,7 +112,7 @@ describe('mounting', () => {
     expect(count('.light-handle')).toBe(2);
     expect(count('.angle-pad')).toBe(1);
     expect(count('.value-thumb')).toBe(2);
-    expect(count('.slider-track')).toBe(12);
+    expect(count('.slider-track')).toBe(6);
     expect(count('[aria-label$="mixer corner"]')).toBe(4);
     expect(count('img')).toBe(6);
 
@@ -171,7 +171,7 @@ describe('dragging', () => {
     ['the palette', palette, native, {}, ['Luma Palette'], (s) => s.currentColor],
     ['a value scale', () => slider('Value, from black to white'), native, {}, [], (s) => s.lockedOklabL],
     ['the palette scale', () => slider('Value, from black to white'), native, {}, ['Luma Palette', 'Full'], (s) => s.currentColor],
-    ['a color slider', () => slider('Hue'), native, {}, ['Sliders'], (s) => s.currentColor],
+    ['a color slider', () => slider('Hue'), native, {}, [], (s) => s.currentColor],
     ['a slider next to the wheel', () => slider('Red'), native, {}, ['RGB'], (s) => s.currentColor],
     ['a mixer corner', () => slider('Hue'), native, {}, ['Mixer', 'Edit the top left mixer corner'], (s) => s.mixerCorners.tl],
     ['gloss', () => rangeOf('Gloss'), range, {}, [], (s) => s.materials[0].gloss],
@@ -342,10 +342,6 @@ describe('tabs', () => {
     paint();
     expect(isShown(palette())).toBe(false);
     expect(screen.getAllByRole('button', { name: 'Use this mix' })).toHaveLength(64);
-    click('Sliders');
-    paint();
-    expect(slider('Red').getAttribute('aria-valuenow')).toBe('200');
-    expect(screen.getByRole('switch', { name: /Keep value/ }).getAttribute('aria-checked')).toBe('true');
   });
 
   it('offer the shapes of the open picker', () => {
