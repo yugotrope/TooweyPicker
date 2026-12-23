@@ -2,6 +2,10 @@
 
 All notable changes to TooweyPicker are listed here. Version numbers follow [Semantic Versioning](https://semver.org).
 
+## 1.0.1
+
+- The app has a new, simpler icon: a plain letter T. It is a placeholder until the final icon is ready.
+
 ## 1.0.0
 
 The first public release.

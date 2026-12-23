@@ -1,6 +1,6 @@
 {
   "name": "toowey-picker",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "3D lit color picker overlay for Clip Studio Paint",
   "license": "MIT",
