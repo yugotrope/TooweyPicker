@@ -489,6 +489,22 @@ describe('light ramp', () => {
     expect(bridge.broadcastPickerColor).toHaveBeenCalledTimes(1);
   });
 
+  it('updates previousColor across consecutive ramp swatch clicks', () => {
+    const { get } = setup();
+    const start = get().currentColor;
+    get().pickRampSwatch(0, RED);
+    expect(get().previousColor).toEqual(start);
+    expect(get().currentColor).toEqual(RED);
+
+    get().pickRampSwatch(3, BLUE);
+    expect(get().previousColor).toEqual(RED);
+    expect(get().currentColor).toEqual(BLUE);
+
+    get().restorePreviousColor();
+    expect(get().currentColor).toEqual(RED);
+    expect(get().activeRampIndex).toBeNull();
+  });
+
   it('clears activeRampIndex on non-ramp edits, target switches, scene changes, and external colors', () => {
     const actions: [string, (get: ReturnType<typeof setup>['get']) => void][] = [
       ['applyColorToActiveTarget', (get) => get().applyColorToActiveTarget(BLUE, { commit: true })],
@@ -505,6 +521,11 @@ describe('light ramp', () => {
       ['receivePopupColor', (get) => get().receivePopupColor({ source: 'popup', ...BLUE })],
       ['receiveBaseColor', (get) => get().receiveBaseColor(BLUE)],
       ['setBaseToCurrent', (get) => get().setBaseToCurrent()],
+      ['setStripValue', (get) => get().setStripValue('gloss', 0.8)],
+      ['setKeyPos', (get) => get().setKeyPos({ x: 0.2, y: 0.3, z: 0.9 })],
+      ['setRim', (get) => get().setRim(0.5, { x: 0.8, y: 0.4, z: -0.2 })],
+      ['toggleViewMode', (get) => get().toggleViewMode('value')],
+      ['setPosterizeSteps', (get) => get().setPosterizeSteps(3)],
     ];
 
     for (const [name, run] of actions) {

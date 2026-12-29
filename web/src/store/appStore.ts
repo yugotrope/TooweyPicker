@@ -326,11 +326,13 @@ export function createAppStore({ bridge, frame }: AppStoreDeps) {
             }),
           applySliderColor: (rgb, hue, commit) => applyEdit(rgb, { commit, hue }),
           sampleColor: (rgb, commit) => applyEdit(rgb, { commit }, selectDirect),
-          pickRampSwatch: (index, color) =>
+          pickRampSwatch: (index, color) => {
+            gestureStart = get().currentColor;
             applyEdit(color, { commit: true }, (state) => {
               selectDirect(state);
               state.activeRampIndex = index;
-            }),
+            });
+          },
           pickMix: (rgb) =>
             applyEdit(rgb, { commit: true }, (state) => {
               // Editing a corner with its own mix would change the mix under the pointer.
@@ -412,6 +414,7 @@ export function createAppStore({ bridge, frame }: AppStoreDeps) {
 
           setStripValue: (prop, value) =>
             set((state) => {
+              state.activeRampIndex = null;
               if (prop === 'gloss' || prop === 'sssStrength') {
                 getActiveMaterial(state)[prop] = value;
               } else {
@@ -421,10 +424,12 @@ export function createAppStore({ bridge, frame }: AppStoreDeps) {
             }),
           setKeyPos: (pos) =>
             set((state) => {
+              state.activeRampIndex = null;
               state.lights.keyPos = { ...pos };
             }),
           setRim: (angle, dir) =>
             set((state) => {
+              state.activeRampIndex = null;
               state.lights.rimAngle = angle;
               state.lights.rimDir = { ...dir };
             }),
@@ -452,9 +457,10 @@ export function createAppStore({ bridge, frame }: AppStoreDeps) {
           toggleBlur: () => set({ blurViewport: !get().blurViewport }),
           toggleViewMode: (mode) =>
             set((state) => {
+              state.activeRampIndex = null;
               state.viewMode = state.viewMode === mode ? 'color' : mode;
             }),
-          setPosterizeSteps: (posterizeSteps) => set({ posterizeSteps }),
+          setPosterizeSteps: (posterizeSteps) => set({ posterizeSteps, activeRampIndex: null }),
           selectMaterial: (slot) =>
             set((state) => {
               state.activeRampIndex = null;
