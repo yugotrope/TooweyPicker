@@ -136,6 +136,31 @@ describe('computeLightRamp', () => {
     expect(termOn.b).toBeLessThan(termOff.b);
     expect(rgbToOklab(termOn).a).toBeGreaterThan(rgbToOklab(termOff).a);
     expect(rgbToOklab(termOn).L).toBeLessThan(rgbToOklab(fullSss[1].rgb).L);
+
+    // Lit and Core Shadow stay clean without muddy red wash or shadow flood
+    expect(fullSss[1].rgb).toEqual(noSss[1].rgb);
+    expect(fullSss[3].rgb).toEqual(noSss[3].rgb);
+  });
+
+  it('restricts cast-shadow SSS warmth to the penumbra edge and keeps deep cast shadows neutral', () => {
+    const skin = createDefaultPresets()[5]!;
+    const keyOnly: LightRig = {
+      ...skin.lights,
+      sky: { ...skin.lights.sky, intensity: 0 },
+      back: { ...skin.lights.back, intensity: 0 },
+      rim: { ...skin.lights.rim, intensity: 0 },
+    };
+
+    // Deep cast-shadow interior (keyShadow = 0 -> shadowVis = 0.18): zero red boost on Lit
+    const interiorOff = computeLightRamp({ ...skin.material, sssStrength: 0 }, keyOnly, 'color', 4, 0.18);
+    const interiorOn = computeLightRamp({ ...skin.material, sssStrength: 1 }, keyOnly, 'color', 4, 0.18);
+    expect(interiorOn[1].rgb).toEqual(interiorOff[1].rgb);
+
+    // Soft cast-shadow penumbra (keyShadow = 0.5 -> shadowVis = 0.59): warm shift on Lit
+    const penumbraOff = computeLightRamp({ ...skin.material, sssStrength: 0 }, keyOnly, 'color', 4, 0.59);
+    const penumbraOn = computeLightRamp({ ...skin.material, sssStrength: 1 }, keyOnly, 'color', 4, 0.59);
+    expect(penumbraOn[1].rgb.r).toBeGreaterThan(penumbraOff[1].rgb.r);
+    expect(rgbToOklab(penumbraOn[1].rgb).a).toBeGreaterThan(rgbToOklab(penumbraOff[1].rgb).a);
   });
 
   it('adds warm backlit transmission when key light is behind the model, and none when front-lit', () => {

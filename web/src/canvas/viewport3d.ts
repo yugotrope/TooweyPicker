@@ -192,19 +192,23 @@ const FRAGMENT_SHADER = /* glsl */ `
       );
     #endif
 
-    // 1. Key Light (velvety studio diffuse + energy-conserving RGB-wrap SSS + GGX specular)
+    // 1. Key Light (velvety studio diffuse + localized terminator/penumbra SSS + GGX specular)
     vec3 Lkey = normalize(uKeyDir);
     float ndlRaw = dot(N, Lkey);
     float wrap = clamp(uKeySpread * 0.42, 0.0, 0.42);
     float ndlWrap = max((ndlRaw + wrap) / (1.0 + wrap), 0.0);
     float keyTerm = ndlWrap * smoothstep(-wrap - 0.08, -wrap + 0.22, ndlRaw);
     float shadowVis = mix(0.18, 1.0, keyShadow);
-    float baseWrap = wrap * (1.0 - 0.65 * s);
-    vec3 w = vec3(baseWrap) + scatterTint * (s * 0.72);
-    vec3 ndlRgb = max((vec3(ndlRaw) + w) / (vec3(1.0) + w), vec3(0.0));
-    vec3 sssDiffTerm = ndlRgb * smoothstep(-w - 0.08, -w + 0.22, vec3(ndlRaw));
-    vec3 shadowRgb = pow(vec3(max(shadowVis, 1e-4)), mix(vec3(1.0), vec3(1.0) - scatterTint * 0.55, s));
-    vec3 diffFactor = mix(vec3(keyTerm * shadowVis), sssDiffTerm * shadowRgb, s);
+    float baseDiff = keyTerm * shadowVis;
+    vec3 diffFactor = vec3(baseDiff);
+    if (s > 0.0) {
+      float termDelta = ndlRaw - 0.04;
+      float termBell = exp(-42.0 * termDelta * termDelta) * keyShadow;
+      float penumbra = 4.0 * keyShadow * (1.0 - keyShadow) * smoothstep(0.0, 0.3, ndlRaw);
+      float sssBand = min(termBell + penumbra * 0.45, 1.0);
+      diffFactor = vec3(baseDiff * (1.0 - s * sssBand * 0.28))
+                 + scatterTint * (sssBand * s * 0.32);
+    }
     vec3 keyDiff = albedo * keyLin * diffFactor * uKeyIntensity * 0.92;
 
     vec3 H = normalize(Lkey + V);
