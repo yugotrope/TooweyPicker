@@ -233,16 +233,15 @@ function evaluateSurface(scene: PreparedScene, N: Vec3, V: Vec3, shadowVis = 1.0
     (1 - clamp(dot(N, V), 0, 1)) ** mix(3.6, 1.45, clamp(rimSpread, 0, 1));
   const rimDirMask = smoothstep(-0.35, 0.65, dot(N, Lrim));
 
+  const baseWrap = wrap * (1 - 0.65 * s);
   const linear: Color3 = [0, 0, 0];
   for (let i = 0; i < 3; i++) {
-    const w = wrap + scatterTint[i] * (s * 0.65);
-    const ndlRgb = Math.max((ndlRaw + w) / ((1 + w) * (1 + w)), 0);
+    const w = baseWrap + scatterTint[i] * (s * 0.72);
+    const ndlRgb = Math.max((ndlRaw + w) / (1 + w), 0);
     const sssDiffTerm = ndlRgb * smoothstep(-w - 0.08, -w + 0.22, ndlRaw);
     const shadowRgb = Math.max(safeShadowVis, 1e-4) ** mix(1, 1 - scatterTint[i] * 0.55, s);
     const diffFactor =
-      s === 0
-        ? keyTerm * safeShadowVis
-        : mix(keyTerm * safeShadowVis, sssDiffTerm * shadowRgb * 1.18, s);
+      s === 0 ? keyTerm * safeShadowVis : mix(keyTerm * safeShadowVis, sssDiffTerm * shadowRgb, s);
     const keyDiff = albedo[i] * keyLin[i] * diffFactor * keyIntensity * 0.92;
     const sssBack = albedo[i] * scatterTint[i] * keyLin[i] * transKey * thinMask * keyIntensity * s * 1.1;
     const keySpec = specTint[i] * keyLin[i] * specScale;

@@ -199,11 +199,12 @@ const FRAGMENT_SHADER = /* glsl */ `
     float ndlWrap = max((ndlRaw + wrap) / (1.0 + wrap), 0.0);
     float keyTerm = ndlWrap * smoothstep(-wrap - 0.08, -wrap + 0.22, ndlRaw);
     float shadowVis = mix(0.18, 1.0, keyShadow);
-    vec3 w = vec3(wrap) + scatterTint * (s * 0.65);
-    vec3 ndlRgb = max((vec3(ndlRaw) + w) / ((vec3(1.0) + w) * (vec3(1.0) + w)), vec3(0.0));
+    float baseWrap = wrap * (1.0 - 0.65 * s);
+    vec3 w = vec3(baseWrap) + scatterTint * (s * 0.72);
+    vec3 ndlRgb = max((vec3(ndlRaw) + w) / (vec3(1.0) + w), vec3(0.0));
     vec3 sssDiffTerm = ndlRgb * smoothstep(-w - 0.08, -w + 0.22, vec3(ndlRaw));
     vec3 shadowRgb = pow(vec3(max(shadowVis, 1e-4)), mix(vec3(1.0), vec3(1.0) - scatterTint * 0.55, s));
-    vec3 diffFactor = mix(vec3(keyTerm * shadowVis), sssDiffTerm * shadowRgb * 1.18, s);
+    vec3 diffFactor = mix(vec3(keyTerm * shadowVis), sssDiffTerm * shadowRgb, s);
     vec3 keyDiff = albedo * keyLin * diffFactor * uKeyIntensity * 0.92;
 
     vec3 H = normalize(Lkey + V);

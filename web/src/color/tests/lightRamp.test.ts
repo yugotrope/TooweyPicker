@@ -124,17 +124,18 @@ describe('computeLightRamp', () => {
     }
   });
 
-  it('shifts the Terminator swatch warmer rather than uniformly brightening all channels', () => {
+  it('shifts the Terminator swatch warmer while staying darker than Lit', () => {
     const skin = createDefaultPresets()[5]!;
     const noSss = computeLightRamp({ ...skin.material, sssStrength: 0 }, skin.lights, 'color', 4);
-    const withSss = computeLightRamp({ ...skin.material, sssStrength: 0.7 }, skin.lights, 'color', 4);
+    const fullSss = computeLightRamp({ ...skin.material, sssStrength: 1 }, skin.lights, 'color', 4);
 
     const termOff = noSss[2].rgb;
-    const termOn = withSss[2].rgb;
+    const termOn = fullSss[2].rgb;
     expect(termOn.r).toBeGreaterThan(termOff.r);
-    expect(termOn.r / Math.max(termOn.g, 1)).toBeGreaterThan(termOff.r / Math.max(termOff.g, 1));
-    expect(termOn.r / Math.max(termOn.b, 1)).toBeGreaterThan(termOff.r / Math.max(termOff.b, 1));
+    expect(termOn.g).toBeLessThan(termOff.g);
+    expect(termOn.b).toBeLessThan(termOff.b);
     expect(rgbToOklab(termOn).a).toBeGreaterThan(rgbToOklab(termOff).a);
+    expect(rgbToOklab(termOn).L).toBeLessThan(rgbToOklab(fullSss[1].rgb).L);
   });
 
   it('adds warm backlit transmission when key light is behind the model, and none when front-lit', () => {
