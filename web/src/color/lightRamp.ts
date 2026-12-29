@@ -60,6 +60,12 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
+function softplus(x: number, sigma: number): number {
+  const s = Math.max(sigma, 1e-4);
+  const t = x / s;
+  return s * (Math.max(t, 0) + Math.log(1 + Math.exp(-Math.abs(t))));
+}
+
 function toLinear(rgb: RGB): Color3 {
   const [r, g, b] = rgbToNormalized(rgb);
   return [
@@ -143,6 +149,7 @@ function upwardTangent(Lkey: Vec3, fallback: Vec3): Vec3 {
 interface PreparedScene {
   albedo: Color3;
   specTint: Color3;
+  scatterProfile: Color3;
   sssLin: Color3;
   gloss: number;
   sssStrength: number;
@@ -167,6 +174,7 @@ function evaluateSurface(scene: PreparedScene, N: Vec3, V: Vec3, shadowVis = 1.0
   const {
     albedo,
     specTint,
+    scatterProfile,
     sssLin: scatterTint,
     gloss,
     sssStrength,
@@ -233,18 +241,14 @@ function evaluateSurface(scene: PreparedScene, N: Vec3, V: Vec3, shadowVis = 1.0
     (1 - clamp(dot(N, V), 0, 1)) ** mix(3.6, 1.45, clamp(rimSpread, 0, 1));
   const rimDirMask = smoothstep(-0.35, 0.65, dot(N, Lrim));
 
-  const baseDiff = keyTerm * safeShadowVis;
-  const keyShadow = clamp((safeShadowVis - 0.18) / 0.82, 0, 1);
-  const termDelta = ndlRaw - 0.04;
-  const termBell = Math.exp(-42.0 * termDelta * termDelta) * keyShadow;
-  const penumbra = 4.0 * keyShadow * (1 - keyShadow) * smoothstep(0.0, 0.3, ndlRaw);
-  const sssBand = Math.min(termBell + penumbra * 0.45, 1.0);
+  const baseSigma = 0.05 + wrap * 0.22;
   const linear: Color3 = [0, 0, 0];
   for (let i = 0; i < 3; i++) {
+    const sigma = baseSigma + scatterProfile[i] * (s * 0.34);
+    const sssDiffTerm = softplus(ndlRaw, sigma) / (1 + sigma * 0.35);
+    const shadowRgb = Math.max(safeShadowVis, 1e-4) ** mix(1, 1 - scatterTint[i] * 0.55, s);
     const diffFactor =
-      s === 0
-        ? baseDiff
-        : baseDiff * (1 - s * sssBand * 0.28) + scatterTint[i] * (sssBand * s * 0.32);
+      s === 0 ? keyTerm * safeShadowVis : mix(keyTerm * safeShadowVis, sssDiffTerm * shadowRgb, s);
     const keyDiff = albedo[i] * keyLin[i] * diffFactor * keyIntensity * 0.92;
     const sssBack = albedo[i] * scatterTint[i] * keyLin[i] * transKey * thinMask * keyIntensity * s * 1.1;
     const keySpec = specTint[i] * keyLin[i] * specScale;
@@ -274,9 +278,11 @@ export function computeLightRamp(
   const Lrim = getWorldRimDir(lights);
   const Lback = getWorldBackDir(Lkey, Lrim);
 
+  const [sr, sg, sb] = rgbToNormalized(material.sssColor);
   const scene: PreparedScene = {
     albedo: toLinear(material.baseColor),
     specTint: toLinear(material.specColor),
+    scatterProfile: [clamp(sr, 0, 1), clamp(sg, 0, 1), clamp(sb, 0, 1)],
     sssLin: toLinear(material.sssColor),
     gloss: clamp(material.gloss, 0, 1),
     sssStrength: clamp(material.sssStrength, 0, 1),

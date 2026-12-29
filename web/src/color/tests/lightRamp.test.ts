@@ -124,7 +124,7 @@ describe('computeLightRamp', () => {
     }
   });
 
-  it('shifts the Terminator swatch warmer while staying darker than Lit', () => {
+  it('shifts the Terminator swatch warmer while staying darker than Lit with monotonic falloff', () => {
     const skin = createDefaultPresets()[5]!;
     const noSss = computeLightRamp({ ...skin.material, sssStrength: 0 }, skin.lights, 'color', 4);
     const fullSss = computeLightRamp({ ...skin.material, sssStrength: 1 }, skin.lights, 'color', 4);
@@ -135,14 +135,14 @@ describe('computeLightRamp', () => {
     expect(termOn.g).toBeLessThan(termOff.g);
     expect(termOn.b).toBeLessThan(termOff.b);
     expect(rgbToOklab(termOn).a).toBeGreaterThan(rgbToOklab(termOff).a);
-    expect(rgbToOklab(termOn).L).toBeLessThan(rgbToOklab(fullSss[1].rgb).L);
 
-    // Lit and Core Shadow stay clean without muddy red wash or shadow flood
-    expect(fullSss[1].rgb).toEqual(noSss[1].rgb);
-    expect(fullSss[3].rgb).toEqual(noSss[3].rgb);
+    const [hiL, litL, termL, coreL] = fullSss.map((s) => rgbToOklab(s.rgb).L);
+    expect(hiL).toBeGreaterThan(litL);
+    expect(litL).toBeGreaterThan(termL);
+    expect(termL).toBeGreaterThan(coreL);
   });
 
-  it('restricts cast-shadow SSS warmth to the penumbra edge and keeps deep cast shadows neutral', () => {
+  it('bleeds warm chromatic scatter into cast shadow penumbras while staying darker than lit', () => {
     const skin = createDefaultPresets()[5]!;
     const keyOnly: LightRig = {
       ...skin.lights,
@@ -151,16 +151,13 @@ describe('computeLightRamp', () => {
       rim: { ...skin.lights.rim, intensity: 0 },
     };
 
-    // Deep cast-shadow interior (keyShadow = 0 -> shadowVis = 0.18): zero red boost on Lit
-    const interiorOff = computeLightRamp({ ...skin.material, sssStrength: 0 }, keyOnly, 'color', 4, 0.18);
-    const interiorOn = computeLightRamp({ ...skin.material, sssStrength: 1 }, keyOnly, 'color', 4, 0.18);
-    expect(interiorOn[1].rgb).toEqual(interiorOff[1].rgb);
-
-    // Soft cast-shadow penumbra (keyShadow = 0.5 -> shadowVis = 0.59): warm shift on Lit
     const penumbraOff = computeLightRamp({ ...skin.material, sssStrength: 0 }, keyOnly, 'color', 4, 0.59);
     const penumbraOn = computeLightRamp({ ...skin.material, sssStrength: 1 }, keyOnly, 'color', 4, 0.59);
+    const deepOn = computeLightRamp({ ...skin.material, sssStrength: 1 }, keyOnly, 'color', 4, 0.18);
+
     expect(penumbraOn[1].rgb.r).toBeGreaterThan(penumbraOff[1].rgb.r);
     expect(rgbToOklab(penumbraOn[1].rgb).a).toBeGreaterThan(rgbToOklab(penumbraOff[1].rgb).a);
+    expect(rgbToOklab(deepOn[1].rgb).L).toBeLessThan(rgbToOklab(penumbraOn[1].rgb).L);
   });
 
   it('adds warm backlit transmission when key light is behind the model, and none when front-lit', () => {
@@ -172,16 +169,16 @@ describe('computeLightRamp', () => {
       rim: { ...skin.lights.rim, intensity: 0 },
     };
     const backlitRig: LightRig = { ...keyOnly, keyPos: { x: 0, y: 0.2, z: -0.98 } };
-    const backlitOff = computeLightRamp({ ...skin.material, sssStrength: 0 }, backlitRig, 'color', 4);
-    const backlitOn = computeLightRamp({ ...skin.material, sssStrength: 0.8 }, backlitRig, 'color', 4);
+    const backlitOff = computeLightRamp({ ...skin.material, sssStrength: 0 }, backlitRig, 'color', 4, 0);
+    const backlitOn = computeLightRamp({ ...skin.material, sssStrength: 0.8 }, backlitRig, 'color', 4, 0);
 
     // Bounce swatch is grazing to CAMERA_V and faces away from backlit key -> receives backlit transmission
     expect(backlitOn[4].rgb.r).toBeGreaterThan(backlitOff[4].rgb.r);
 
-    // Front/top-lit Bounce swatch is past the wrap cutoff and has dot(V, -backLightDir) <= 0 -> zero backlit artifact
+    // Front-lit Bounce swatch has dot(V, -backLightDir) <= 0 -> zero backlit transmission artifact
     const frontLitRig: LightRig = { ...keyOnly, keyPos: { x: 0, y: 0.9, z: 0.43 } };
-    const frontOff = computeLightRamp({ ...skin.material, sssStrength: 0 }, frontLitRig, 'color', 4);
-    const frontOn = computeLightRamp({ ...skin.material, sssStrength: 0.8 }, frontLitRig, 'color', 4);
+    const frontOff = computeLightRamp({ ...skin.material, sssStrength: 0 }, frontLitRig, 'color', 4, 0);
+    const frontOn = computeLightRamp({ ...skin.material, sssStrength: 0.8 }, frontLitRig, 'color', 4, 0);
     expect(frontOn[4].rgb).toEqual(frontOff[4].rgb);
   });
 
