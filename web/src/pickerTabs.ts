@@ -28,15 +28,20 @@ export function isValueLocked({ tab }: PickerView): boolean {
 
 const LIGHT_IDS: readonly LightId[] = ['key', 'sky', 'back', 'rim'];
 
-/** The light the slider strip edits, or null when it shows Gloss. */
+/** The light the slider strip edits, or null when it shows material sliders. */
 export function lightOfTarget(target: ColorTarget): LightId | null {
   return LIGHT_IDS.find((id) => id === target) ?? null;
+}
+
+export function isMaterialTarget(target: ColorTarget): boolean {
+  return target === 'base' || target === 'spec' || target === 'sss';
 }
 
 export function describeTarget(target: ColorTarget): string {
   switch (target) {
     case 'base': return 'Base';
     case 'spec': return 'Highlight';
+    case 'sss': return 'SSS tint';
     case 'key': return 'Key light';
     case 'sky': return 'Sky light';
     case 'back': return 'Bounce light';
@@ -46,7 +51,11 @@ export function describeTarget(target: ColorTarget): string {
   }
 }
 
-/** Gloss always edits the active material, so name it while nothing of that material is selected. */
+/** Material sliders always edit the active material, so name it while nothing of that material is selected. */
 export function glossLabel(target: ColorTarget, materialSlot: 0 | 1): string {
-  return target === 'base' || target === 'spec' ? 'Gloss' : `Gloss of Mat ${materialSlot + 1}`;
+  return isMaterialTarget(target) ? 'Gloss' : `Gloss of Mat ${materialSlot + 1}`;
+}
+
+export function sssLabel(target: ColorTarget, materialSlot: 0 | 1): string {
+  return isMaterialTarget(target) ? 'SSS' : `SSS of Mat ${materialSlot + 1}`;
 }

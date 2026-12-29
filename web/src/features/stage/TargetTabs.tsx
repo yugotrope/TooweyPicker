@@ -15,6 +15,7 @@ const tab = (target: ColorTarget, label: string, title: string) => ({
 const TABS = [
   tab('base', 'Base', 'Base color. Right-click to use the current Clip Studio Paint color'),
   tab('spec', 'Highlight', 'Highlight color and gloss'),
+  tab('sss', 'SSS', 'Subsurface scattering tint along the shadow terminator'),
   tab('key', 'Key', 'Key light'),
   tab('sky', 'Sky', 'Sky light'),
   tab('back', 'Bounce', 'Bounce light'),
@@ -51,7 +52,7 @@ function TargetTab({ store, target, label, title, selectColor }: TargetTabProps)
 
 export function TargetTabs({ store }: StoreProps) {
   return (
-    <nav className="flex h-14 shrink-0 px-1.5" aria-label="What to edit">
+    <nav className="flex h-14 shrink-0 px-1" aria-label="What to edit">
       {TABS.map((item) => (
         <TargetTab store={store} {...item} key={item.target} />
       ))}

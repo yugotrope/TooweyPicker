@@ -1,13 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type RGB, rgbToHsv, rgbToOklab } from '../../color/conversions';
 import { DEFAULT_SETTINGS } from '../../cspBridge';
-import { type ColorTarget, createDefaultPresets, getTargetColor } from '../../state';
+import {
+  type ColorTarget,
+  DEFAULT_SSS_COLOR,
+  DEFAULT_SSS_STRENGTH,
+  createDefaultPresets,
+  getTargetColor,
+} from '../../state';
 import { setup } from './fakes';
 
 const RED: RGB = { r: 200, g: 20, b: 30 };
 const BLUE: RGB = { r: 20, g: 40, b: 220 };
 const TARGETS: ColorTarget[] = [
-  'base', 'spec', 'key', 'sky', 'back', 'rim', 'cornerTL', 'cornerTR', 'cornerBL', 'cornerBR',
+  'base', 'spec', 'sss', 'key', 'sky', 'back', 'rim', 'cornerTL', 'cornerTR', 'cornerBL', 'cornerBR',
 ];
 
 beforeEach(() => void vi.useFakeTimers());
@@ -385,15 +391,43 @@ describe('presets', () => {
     expect(get().toast?.text).toBe('This slot is empty');
     warn.mockRestore();
   });
+
+  it('hydrates legacy v1.0.2 presets missing SSS fields when loading from storage', async () => {
+    const { get, bridge } = setup();
+    const legacy = createDefaultPresets().map((preset) => {
+      const { sssColor: _c, sssStrength: _s, ...material } = preset!.material;
+      return { ...preset!, material };
+    });
+    bridge.loadPresets.mockResolvedValueOnce(JSON.stringify(legacy));
+    await get().loadSavedPresets();
+    expect(get().presets[0]!.material.sssColor).toEqual(DEFAULT_SSS_COLOR);
+    expect(get().presets[0]!.material.sssStrength).toBe(DEFAULT_SSS_STRENGTH);
+    get().choosePreset(0);
+    expect(get().materials[0].sssColor).toEqual(DEFAULT_SSS_COLOR);
+    expect(get().materials[0].sssStrength).toBe(DEFAULT_SSS_STRENGTH);
+  });
 });
 
 describe('scene', () => {
-  it('shows the swapped material under the current selection', () => {
+  it('shows the swapped material under the current selection and preserves per-material SSS', () => {
     const { get } = setup();
+    get().selectTarget('sss');
+    get().applyColorToActiveTarget(RED, { commit: true });
+    get().setStripValue('sssStrength', 0.65);
+    get().selectMaterial(1);
+    get().applyColorToActiveTarget(BLUE, { commit: true });
+    get().setStripValue('sssStrength', 0.2);
+    get().selectMaterial(0);
+
     const [first, second] = get().materials;
     get().swapMaterials();
     expect(get().materials).toEqual([second, first]);
-    expect(get().currentColor).toEqual(second.baseColor);
+    expect(get().materials[0].sssColor).toEqual(BLUE);
+    expect(get().materials[0].sssStrength).toBe(0.2);
+    expect(get().materials[1].sssColor).toEqual(RED);
+    expect(get().materials[1].sssStrength).toBe(0.65);
+    expect(get().currentColor).toEqual(BLUE);
+
     get().sampleColor(RED, true);
     get().swapMaterials();
     expect(get().currentColor).toEqual(RED);
@@ -402,8 +436,10 @@ describe('scene', () => {
   it('sends the slider strip to the selected light, or to the active material', () => {
     const { get } = setup();
     get().setStripValue('gloss', 0.9);
+    get().setStripValue('sssStrength', 0.45);
     get().setStripValue('intensity', 1.9);
     expect(get().materials[0].gloss).toBe(0.9);
+    expect(get().materials[0].sssStrength).toBe(0.45);
     expect(get().lights.key.intensity).not.toBe(1.9);
     get().selectTarget('key');
     get().setStripValue('intensity', 1.9);

@@ -40,6 +40,8 @@ const FRAGMENT_SHADER = /* glsl */ `
   uniform vec3 uBaseColor;
   uniform vec3 uSpecColor;
   uniform float uGloss;
+  uniform vec3 uSssColor;
+  uniform float uSssStrength;
 
   uniform vec3 uKeyDir;
   uniform vec3 uKeyColor;
@@ -100,6 +102,8 @@ const FRAGMENT_SHADER = /* glsl */ `
     float keyTerm = ndlWrap * smoothstep(-wrap - 0.08, -wrap + 0.22, ndlRaw);
     float shadowVis = mix(0.18, 1.0, keyShadow);
     vec3 keyDiff = albedo * toLinear(uKeyColor) * keyTerm * shadowVis * uKeyIntensity * 0.92;
+    float sssBand = smoothstep(-0.35, 0.05, ndlRaw) * smoothstep(0.55, 0.05, ndlRaw);
+    vec3 sssContrib = toLinear(uSssColor) * toLinear(uKeyColor) * sssBand * shadowVis * uKeyIntensity * uSssStrength * 0.65;
 
     vec3 H = normalize(Lkey + V);
     float ndh = max(dot(N, H), 0.0);
@@ -141,7 +145,7 @@ const FRAGMENT_SHADER = /* glsl */ `
 
     // Luminous painterly base ambient so shadows stay readable & paintable (never crushed black)
     vec3 ambient = albedo * vec3(0.095);
-    vec3 linearColor = ambient + keyDiff + keySpec + skyDiff + backDiff + rimContrib;
+    vec3 linearColor = ambient + keyDiff + sssContrib + keySpec + skyDiff + backDiff + rimContrib;
     gl_FragColor = vec4(toSrgb(softToneMap(linearColor)), 1.0);
   }
 `;
@@ -157,6 +161,8 @@ function createLitMaterial(): THREE.ShaderMaterial {
         uBaseColor: { value: new THREE.Vector3(0.5, 0.32, 0.8) },
         uSpecColor: { value: new THREE.Vector3(0.6, 1.0, 0.76) },
         uGloss: { value: 0.42 },
+        uSssColor: { value: new THREE.Vector3(220 / 255, 72 / 255, 48 / 255) },
+        uSssStrength: { value: 0 },
 
         uKeyDir: { value: new THREE.Vector3(-0.35, 0.42, 0.84) },
         uKeyColor: { value: new THREE.Vector3(0.47, 0.96, 0.82) },
@@ -203,9 +209,12 @@ function applyUniforms(
 ): void {
   const [br, bg, bb] = rgbToNormalized(materialCfg.baseColor);
   const [sr, sg, sb] = rgbToNormalized(materialCfg.specColor);
+  const [sssr, sssg, sssb] = rgbToNormalized(materialCfg.sssColor);
   mat.uniforms.uBaseColor.value.set(br, bg, bb);
   mat.uniforms.uSpecColor.value.set(sr, sg, sb);
   mat.uniforms.uGloss.value = materialCfg.gloss;
+  mat.uniforms.uSssColor.value.set(sssr, sssg, sssb);
+  mat.uniforms.uSssStrength.value = materialCfg.sssStrength;
 
   const keyDir = getWorldKeyDir(lights);
   mat.uniforms.uKeyDir.value.copy(keyDir);

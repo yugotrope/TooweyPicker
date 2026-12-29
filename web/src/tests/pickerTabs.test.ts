@@ -8,6 +8,7 @@ import {
   isValueLocked,
   lightOfTarget,
   openTab,
+  sssLabel,
 } from '../pickerTabs';
 
 const WHEEL: PickerView = { tab: 'wheel', mode: 'wheel' };
@@ -42,9 +43,18 @@ describe('slider strip', () => {
   it('shows a light only while one is selected, and names the material otherwise', () => {
     expect(lightOfTarget('rim')).toBe('rim');
     expect(lightOfTarget('base')).toBeNull();
+    expect(lightOfTarget('sss')).toBeNull();
     expect(lightOfTarget('direct')).toBeNull();
     expect(glossLabel('spec', 1)).toBe('Gloss');
+    expect(glossLabel('sss', 1)).toBe('Gloss');
     expect(glossLabel('direct', 1)).toBe('Gloss of Mat 2');
+    expect(sssLabel('base', 0)).toBe('SSS');
+    expect(sssLabel('spec', 1)).toBe('SSS');
+    expect(sssLabel('sss', 1)).toBe('SSS');
+    expect(sssLabel('direct', 0)).toBe('SSS of Mat 1');
+    expect(sssLabel('direct', 1)).toBe('SSS of Mat 2');
+    expect(sssLabel('cornerTL', 1)).toBe('SSS of Mat 2');
+    expect(describeTarget('sss')).toBe('SSS tint');
     expect(describeTarget('cornerTL')).toBe('Mixer corner');
   });
 });

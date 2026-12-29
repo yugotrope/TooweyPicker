@@ -80,7 +80,9 @@ const button = (name: string) => shown(screen.getAllByRole('button', { name, hid
 const slider = (name: string) =>
   shown(screen.getAllByRole<HTMLInputElement>('slider', { name, hidden: true }));
 const rangeOf = (label: string) =>
-  shown(screen.getAllByText(label)).closest('label')!.querySelector('input')!;
+  shown(screen.getAllByText(label).filter((el) => el.closest('label') !== null))
+    .closest('label')!
+    .querySelector('input')!;
 const hexField = () => shown(screen.getAllByLabelText<HTMLInputElement>('Hex color'));
 const wheel = () => screen.getByLabelText('Color wheel');
 const palette = () => screen.getByLabelText('Every color at the current value').parentElement!;
@@ -175,6 +177,7 @@ describe('dragging', () => {
     ['a slider next to the wheel', () => slider('Red'), native, {}, ['RGB'], (s) => s.currentColor],
     ['a mixer corner', () => slider('Hue'), native, {}, ['Mixer', 'Edit the top left mixer corner'], (s) => s.mixerCorners.tl],
     ['gloss', () => rangeOf('Gloss'), range, {}, [], (s) => s.materials[0].gloss],
+    ['sss', () => rangeOf('SSS'), range, {}, [], (s) => s.materials[0].sssStrength],
     ['light intensity', () => rangeOf('Intensity'), range, {}, ['Key'], (s) => s.lights.key.intensity],
     ['light spread', () => rangeOf('Spread'), range, {}, ['Rim'], (s) => s.lights.rim.spread],
     ['the key light', handle('Drag to move the key light'), native, {}, [], (s) => s.lights.keyPos],
@@ -386,32 +389,62 @@ it('moves the Full palette scale along luma while strong color is on', () => {
 });
 
 describe('the slider strip', () => {
-  it('shows Gloss, or the settings of the selected light', () => {
+  it('shows Gloss and SSS, or the settings of the selected light', () => {
     mount();
-    const visible = () => ['Gloss', 'Gloss of Mat 1', 'Intensity', 'Spread'].filter((label) => screen.queryAllByText(label).some(isShown));
-    expect(visible()).toEqual(['Gloss']);
+    const visible = () =>
+      ['Gloss', 'Gloss of Mat 1', 'SSS', 'SSS of Mat 1', 'Intensity', 'Spread'].filter((label) =>
+        screen.queryAllByText(label).some((el) => el.closest('label') !== null && isShown(el))
+      );
+    expect(visible()).toEqual(['Gloss', 'SSS']);
+    click('SSS');
+    expect(visible()).toEqual(['Gloss', 'SSS']);
     click('Rim');
     expect(visible()).toEqual(['Intensity', 'Spread']);
     act(() => drag(canvas()));
-    expect(visible()).toEqual(['Gloss of Mat 1']);
+    expect(visible()).toEqual(['Gloss of Mat 1', 'SSS of Mat 1']);
   });
 
   it('moves ten steps with Shift and leaves plain arrows to the browser', () => {
     const { get } = mount();
     const gloss = rangeOf('Gloss');
-    const key = (init: KeyboardEventInit) => {
+    const key = (el: HTMLInputElement, init: KeyboardEventInit) => {
       const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
-      act(() => void gloss.dispatchEvent(event));
+      act(() => void el.dispatchEvent(event));
       return event.defaultPrevented;
     };
-    expect(key({ key: 'ArrowRight', shiftKey: true })).toBe(true);
+    expect(key(gloss, { key: 'ArrowRight', shiftKey: true })).toBe(true);
     expect(get().materials[0].gloss).toBeCloseTo(0.52);
-    expect(key({ key: 'ArrowDown', shiftKey: true })).toBe(true);
+    expect(key(gloss, { key: 'ArrowDown', shiftKey: true })).toBe(true);
     expect(get().materials[0].gloss).toBeCloseTo(0.42);
-    expect(key({ key: 'ArrowRight' })).toBe(false);
-    expect(key({ key: 'Tab', shiftKey: true })).toBe(false);
-    for (let i = 0; i < 9; i++) key({ key: 'ArrowUp', shiftKey: true });
+    expect(key(gloss, { key: 'ArrowRight' })).toBe(false);
+    expect(key(gloss, { key: 'Tab', shiftKey: true })).toBe(false);
+    for (let i = 0; i < 9; i++) key(gloss, { key: 'ArrowUp', shiftKey: true });
     expect(get().materials[0].gloss).toBe(1);
+
+    const sss = rangeOf('SSS');
+    expect(key(sss, { key: 'ArrowRight', shiftKey: true })).toBe(true);
+    expect(get().materials[0].sssStrength).toBeCloseTo(0.1);
+    expect(key(sss, { key: 'ArrowDown', shiftKey: true })).toBe(true);
+    expect(get().materials[0].sssStrength).toBeCloseTo(0);
+    expect(key(sss, { key: 'ArrowRight' })).toBe(false);
+  });
+});
+
+describe('target tabs', () => {
+  it('shows all 7 tabs in order and keeps the SSS dot true-color at zero strength', () => {
+    const { get } = mount();
+    const nav = screen.getByRole('navigation', { name: 'What to edit' });
+    const labels = [...nav.querySelectorAll('button')].map((b) => b.textContent);
+    expect(labels).toEqual(['Base', 'Highlight', 'SSS', 'Key', 'Sky', 'Bounce', 'Rim']);
+
+    const sssBtn = button('SSS');
+    const dot = sssBtn.querySelector('span')!;
+    expect(get().materials[0].sssStrength).toBe(0);
+    expect(dot.style.backgroundColor).toBe(css(get().materials[0].sssColor));
+
+    click('SSS');
+    expect(get().activeTarget).toBe('sss');
+    expect(isPressed('SSS')).toBe(true);
   });
 });
 

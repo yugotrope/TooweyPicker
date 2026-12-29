@@ -313,3 +313,27 @@ it('copies the model at 2048 px and puts the size on screen back', () => {
   expect(steps).toEqual(['ratio 6.21', 'render', 'ratio 1.50', 'render']);
   expect([copied[0].width, copied[0].height]).toEqual([2048, 1390]);
 });
+
+it('updates uSssColor and uSssStrength uniforms from the active material', () => {
+  const { create } = mount();
+  const viewport = create();
+  const [renderer] = FakeRenderer.made;
+  const state = stateWith();
+  state.materials[0].sssColor = { r: 218, g: 68, b: 44 };
+  state.materials[0].sssStrength = 0.45;
+  viewport.update(state);
+
+  const [scene] = renderer.render.mock.lastCall!;
+  let mat: THREE.ShaderMaterial | null = null;
+  (scene as THREE.Scene).traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (mesh.isMesh && mesh.material instanceof THREE.ShaderMaterial) {
+      mat = mesh.material;
+    }
+  });
+  expect(mat).not.toBeNull();
+  expect(mat!.uniforms.uSssColor.value.x).toBeCloseTo(218 / 255);
+  expect(mat!.uniforms.uSssColor.value.y).toBeCloseTo(68 / 255);
+  expect(mat!.uniforms.uSssColor.value.z).toBeCloseTo(44 / 255);
+  expect(mat!.uniforms.uSssStrength.value).toBeCloseTo(0.45);
+});

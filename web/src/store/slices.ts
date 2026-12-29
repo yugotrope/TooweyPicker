@@ -10,6 +10,7 @@ const onTabs =
     tabs.includes(state.view.tab) ? select(state) : null;
 
 export const selectGloss = (s: AppData) => getActiveMaterial(s).gloss;
+export const selectSssStrength = (s: AppData) => getActiveMaterial(s).sssStrength;
 
 /** Null while no light is selected and the strip shows Gloss. */
 const selectOfLight = (prop: 'intensity' | 'spread') => (s: AppData) => {

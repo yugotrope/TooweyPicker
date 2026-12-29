@@ -19,6 +19,7 @@ import {
   type PickerTab,
   type PickerView,
   applySharedMode,
+  isMaterialTarget,
   isValueLocked,
   lightOfTarget,
   openTab,
@@ -34,13 +35,14 @@ import {
   createInitialState,
   getActiveMaterial,
   getTargetColor,
+  hydratePresets,
 } from '../state';
 import { type ColorEdit, publishEdit, setCurrentColor } from './colorEdit';
 import type { FrameScheduler } from './frame';
 
 export type NumberMode = 'hsl' | 'rgb';
 export type PresetPart = 'both' | 'material' | 'light';
-export type StripProp = 'gloss' | 'intensity' | 'spread';
+export type StripProp = 'gloss' | 'sssStrength' | 'intensity' | 'spread';
 
 export interface AppData extends AppState {
   view: PickerView;
@@ -137,6 +139,7 @@ function setTargetColor(state: AppData, target: ColorTarget, rgb: RGB): void {
   switch (target) {
     case 'base': getActiveMaterial(state).baseColor = { ...rgb }; break;
     case 'spec': getActiveMaterial(state).specColor = { ...rgb }; break;
+    case 'sss': getActiveMaterial(state).sssColor = { ...rgb }; break;
     case 'key': state.lights.key.color = { ...rgb }; break;
     case 'sky': state.lights.sky.color = { ...rgb }; break;
     case 'back': state.lights.back.color = { ...rgb }; break;
@@ -235,7 +238,7 @@ export function createAppStore({ bridge, frame }: AppStoreDeps) {
         /** After materials or lights were replaced under the current selection. */
         const refreshAfterSceneChange = (state: AppData) => {
           const { activeTarget } = state;
-          if (activeTarget === 'base' || activeTarget === 'spec' || lightOfTarget(activeTarget)) {
+          if (isMaterialTarget(activeTarget) || lightOfTarget(activeTarget)) {
             showColorOfTarget(state, activeTarget);
           }
         };
@@ -395,9 +398,12 @@ export function createAppStore({ bridge, frame }: AppStoreDeps) {
 
           setStripValue: (prop, value) =>
             set((state) => {
-              const light = lightOfTarget(state.activeTarget);
-              if (prop === 'gloss') getActiveMaterial(state).gloss = value;
-              else if (light) state.lights[light][prop] = value;
+              if (prop === 'gloss' || prop === 'sssStrength') {
+                getActiveMaterial(state)[prop] = value;
+              } else {
+                const light = lightOfTarget(state.activeTarget);
+                if (light) state.lights[light][prop] = value;
+              }
             }),
           setKeyPos: (pos) =>
             set((state) => {
@@ -448,8 +454,8 @@ export function createAppStore({ bridge, frame }: AppStoreDeps) {
           loadSavedPresets: async () => {
             try {
               const saved = await bridge.loadPresets();
-              const presets: unknown = saved ? JSON.parse(saved) : null;
-              if (Array.isArray(presets) && presets.length === 6) {
+              const presets = hydratePresets(saved ? JSON.parse(saved) : null);
+              if (presets) {
                 set((state) => {
                   state.presets = presets;
                 });
