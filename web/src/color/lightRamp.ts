@@ -163,11 +163,11 @@ interface PreparedScene {
   rimSpread: number;
 }
 
-function evaluateSurface(scene: PreparedScene, N: Vec3, V: Vec3): RGB {
+function evaluateSurface(scene: PreparedScene, N: Vec3, V: Vec3, shadowVis = 1.0): RGB {
   const {
     albedo,
     specTint,
-    sssLin,
+    sssLin: scatterTint,
     gloss,
     sssStrength,
     Lkey,
@@ -187,14 +187,13 @@ function evaluateSurface(scene: PreparedScene, N: Vec3, V: Vec3): RGB {
     rimSpread,
   } = scene;
 
-  // 1. Key Light (diffuse + SSS terminator + GGX specular)
+  // 1. Key Light (diffuse + energy-conserving RGB-wrap SSS + GGX specular)
   const ndlRaw = dot(N, Lkey);
   const wrap = clamp(keySpread * 0.42, 0, 0.42);
   const ndlWrap = Math.max((ndlRaw + wrap) / (1 + wrap), 0);
   const keyTerm = ndlWrap * smoothstep(-wrap - 0.08, -wrap + 0.22, ndlRaw);
-  const shadowVis = 1.0;
-
-  const sssBand = smoothstep(-0.35, 0.05, ndlRaw) * (1 - smoothstep(0.05, 0.55, ndlRaw));
+  const safeShadowVis = Number.isFinite(shadowVis) ? clamp(shadowVis, 0, 1) : 1;
+  const s = clamp(sssStrength, 0, 1);
 
   const H = normalize(add(Lkey, V), N);
   const ndh = Math.max(dot(N, H), 0);
@@ -210,7 +209,12 @@ function evaluateSurface(scene: PreparedScene, N: Vec3, V: Vec3): RGB {
   const Gl = ndlPos / (ndlPos * (1 - k) + k);
   const F = mix(0.03, 0.85, (1 - Math.max(dot(H, V), 0)) ** 5);
   const specBrdf = (D * Gv * Gl * F) / (4 * ndv * ndlPos + 0.001);
-  const specScale = specBrdf * ndlPos * shadowVis * keyIntensity * mix(0.14, 1.15, clamp(gloss, 0, 1));
+  const specScale = specBrdf * ndlPos * safeShadowVis * keyIntensity * mix(0.14, 1.15, clamp(gloss, 0, 1));
+
+  // View-dependent backlit transmission (Barré-Brisebois / Frostbite single-pass translucency)
+  const backLightDir = normalize(add(Lkey, scale(N, 0.45)), Lkey);
+  const transKey = clamp(dot(V, scale(backLightDir, -1)), 0, 1) ** 3;
+  const thinMask = Math.max(1 - ndv, 0) ** 1.8 * (1 - smoothstep(-0.35, 0.25, ndlRaw));
 
   // 2. Sky Light (upper-hemisphere dome)
   const skyHemi = smoothstep(-0.55, 0.92, N.y);
@@ -222,7 +226,7 @@ function evaluateSurface(scene: PreparedScene, N: Vec3, V: Vec3): RGB {
   const dirBounce =
     clamp(dot(N, Lback) * 0.5 + 0.5, 0, 1) ** mix(3.2, 1.25, clamp(backSpread, 0, 1));
   const bounceMask = mix(groundBand, dirBounce, 0.42);
-  const corePreserve = mix(1.0, 0.35, keyTerm * shadowVis);
+  const corePreserve = mix(1.0, 0.35, keyTerm * safeShadowVis);
 
   // 4. Rim Light (Fresnel grazing edge)
   const fresnel =
@@ -231,15 +235,23 @@ function evaluateSurface(scene: PreparedScene, N: Vec3, V: Vec3): RGB {
 
   const linear: Color3 = [0, 0, 0];
   for (let i = 0; i < 3; i++) {
-    const keyDiff = albedo[i] * keyLin[i] * keyTerm * shadowVis * keyIntensity * 0.92;
-    const sssContrib = sssLin[i] * keyLin[i] * sssBand * shadowVis * keyIntensity * sssStrength * 0.65;
+    const w = wrap + scatterTint[i] * (s * 0.65);
+    const ndlRgb = Math.max((ndlRaw + w) / ((1 + w) * (1 + w)), 0);
+    const sssDiffTerm = ndlRgb * smoothstep(-w - 0.08, -w + 0.22, ndlRaw);
+    const shadowRgb = Math.max(safeShadowVis, 1e-4) ** mix(1, 1 - scatterTint[i] * 0.55, s);
+    const diffFactor =
+      s === 0
+        ? keyTerm * safeShadowVis
+        : mix(keyTerm * safeShadowVis, sssDiffTerm * shadowRgb * 1.18, s);
+    const keyDiff = albedo[i] * keyLin[i] * diffFactor * keyIntensity * 0.92;
+    const sssBack = albedo[i] * scatterTint[i] * keyLin[i] * transKey * thinMask * keyIntensity * s * 1.1;
     const keySpec = specTint[i] * keyLin[i] * specScale;
     const skyDiff = albedo[i] * skyLin[i] * ndlSky * skyIntensity * 0.58;
     const bounceTint = mix(albedo[i] * backLin[i], backLin[i] * 0.55, 0.38);
     const backDiff = bounceTint * bounceMask * corePreserve * backIntensity * 0.92;
     const rimContrib = rimLin[i] * fresnel * rimDirMask * rimIntensity * 1.25;
     const ambient = albedo[i] * 0.095;
-    linear[i] = ambient + keyDiff + sssContrib + keySpec + skyDiff + backDiff + rimContrib;
+    linear[i] = ambient + keyDiff + sssBack + keySpec + skyDiff + backDiff + rimContrib;
   }
 
   return softToneMapAndSrgb(linear);
@@ -253,7 +265,8 @@ export function computeLightRamp(
   material: MaterialConfig,
   lights: LightRig,
   viewMode: ViewportViewMode,
-  posterizeSteps: PosterizeSteps
+  posterizeSteps: PosterizeSteps,
+  shadowVis = 1.0
 ): LightRampSwatch[] {
   const Lkey = getWorldKeyDir(lights);
   const Lrim = getWorldRimDir(lights);
@@ -316,6 +329,6 @@ export function computeLightRamp(
 
   return samples.map(([label, N, V]) => ({
     label,
-    rgb: applyViewMode(evaluateSurface(scene, N, V), viewMode, posterizeSteps),
+    rgb: applyViewMode(evaluateSurface(scene, N, V, shadowVis), viewMode, posterizeSteps),
   }));
 }

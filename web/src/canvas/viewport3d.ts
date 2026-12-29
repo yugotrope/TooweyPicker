@@ -175,6 +175,9 @@ const FRAGMENT_SHADER = /* glsl */ `
 
     vec3 albedo = toLinear(uBaseColor);
     vec3 specTint = toLinear(uSpecColor);
+    vec3 scatterTint = toLinear(uSssColor);
+    float s = clamp(uSssStrength, 0.0, 1.0);
+    vec3 keyLin = toLinear(uKeyColor);
 
     float keyShadow = 1.0;
     #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
@@ -189,16 +192,19 @@ const FRAGMENT_SHADER = /* glsl */ `
       );
     #endif
 
-    // 1. Key Light (velvety studio diffuse + soft cast shadows + smooth GGX specular)
+    // 1. Key Light (velvety studio diffuse + energy-conserving RGB-wrap SSS + GGX specular)
     vec3 Lkey = normalize(uKeyDir);
     float ndlRaw = dot(N, Lkey);
     float wrap = clamp(uKeySpread * 0.42, 0.0, 0.42);
     float ndlWrap = max((ndlRaw + wrap) / (1.0 + wrap), 0.0);
     float keyTerm = ndlWrap * smoothstep(-wrap - 0.08, -wrap + 0.22, ndlRaw);
     float shadowVis = mix(0.18, 1.0, keyShadow);
-    vec3 keyDiff = albedo * toLinear(uKeyColor) * keyTerm * shadowVis * uKeyIntensity * 0.92;
-    float sssBand = smoothstep(-0.35, 0.05, ndlRaw) * (1.0 - smoothstep(0.05, 0.55, ndlRaw));
-    vec3 sssContrib = toLinear(uSssColor) * toLinear(uKeyColor) * sssBand * shadowVis * uKeyIntensity * uSssStrength * 0.65;
+    vec3 w = vec3(wrap) + scatterTint * (s * 0.65);
+    vec3 ndlRgb = max((vec3(ndlRaw) + w) / ((vec3(1.0) + w) * (vec3(1.0) + w)), vec3(0.0));
+    vec3 sssDiffTerm = ndlRgb * smoothstep(-w - 0.08, -w + 0.22, vec3(ndlRaw));
+    vec3 shadowRgb = pow(vec3(max(shadowVis, 1e-4)), mix(vec3(1.0), vec3(1.0) - scatterTint * 0.55, s));
+    vec3 diffFactor = mix(vec3(keyTerm * shadowVis), sssDiffTerm * shadowRgb * 1.18, s);
+    vec3 keyDiff = albedo * keyLin * diffFactor * uKeyIntensity * 0.92;
 
     vec3 H = normalize(Lkey + V);
     float ndh = max(dot(N, H), 0.0);
@@ -214,7 +220,14 @@ const FRAGMENT_SHADER = /* glsl */ `
     float Gl = ndlPos / (ndlPos * (1.0 - k) + k);
     float F = mix(0.03, 0.85, pow(1.0 - max(dot(H, V), 0.0), 5.0));
     float specBrdf = (D * Gv * Gl * F) / (4.0 * ndv * ndlPos + 0.001);
-    vec3 keySpec = specTint * toLinear(uKeyColor) * specBrdf * ndlPos * shadowVis * uKeyIntensity * mix(0.14, 1.15, clamp(uGloss, 0.0, 1.0));
+    vec3 keySpec = specTint * keyLin * specBrdf * ndlPos * shadowVis * uKeyIntensity * mix(0.14, 1.15, clamp(uGloss, 0.0, 1.0));
+
+    // View-dependent backlit transmission (Barré-Brisebois / Frostbite single-pass translucency)
+    vec3 backLightRaw = Lkey + N * 0.45;
+    vec3 backLightDir = length(backLightRaw) > 1e-5 ? normalize(backLightRaw) : Lkey;
+    float transKey = pow(clamp(dot(V, -backLightDir), 0.0, 1.0), 3.0);
+    float thinMask = pow(max(1.0 - ndv, 0.0), 1.8) * (1.0 - smoothstep(-0.35, 0.25, ndlRaw));
+    vec3 sssBack = albedo * scatterTint * keyLin * transKey * thinMask * uKeyIntensity * s * 1.1;
 
     // 2. Sky Light (silky upper-hemisphere ambient dome — zero horizontal crease)
     float skyHemi = smoothstep(-0.55, 0.92, N.y);
@@ -240,7 +253,7 @@ const FRAGMENT_SHADER = /* glsl */ `
 
     // Luminous painterly base ambient so shadows stay readable & paintable (never crushed black)
     vec3 ambient = albedo * vec3(0.095);
-    vec3 linearColor = ambient + keyDiff + sssContrib + keySpec + skyDiff + backDiff + rimContrib;
+    vec3 linearColor = ambient + keyDiff + sssBack + keySpec + skyDiff + backDiff + rimContrib;
     vec3 srgbColor = toSrgb(softToneMap(linearColor));
     gl_FragColor = vec4(applyViewModeColor(srgbColor), 1.0);
   }

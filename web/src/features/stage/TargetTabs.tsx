@@ -15,7 +15,7 @@ const tab = (target: ColorTarget, label: string, title: string) => ({
 const TABS = [
   tab('base', 'Base', 'Base color. Right-click to use the current Clip Studio Paint color'),
   tab('spec', 'Highlight', 'Highlight color and gloss'),
-  tab('sss', 'SSS', 'Subsurface scattering tint along the shadow terminator'),
+  tab('sss', 'SSS', 'Subsurface scatter color (wavelengths that travel furthest through the material)'),
   tab('key', 'Key', 'Key light'),
   tab('sky', 'Sky', 'Sky light'),
   tab('back', 'Bounce', 'Bounce light'),
