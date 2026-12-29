@@ -3,6 +3,7 @@ import { useStore } from 'zustand';
 import type { Viewport3D } from '../../canvas/viewport3d';
 import { Toast } from '../../components/Toast';
 import { ColorPanel, type PickerMemory } from '../../features/picker/ColorPanel';
+import { LightRamp } from '../../features/stage/LightRamp';
 import { ModelRow } from '../../features/stage/ModelRow';
 import { SliderStrip } from '../../features/stage/SliderStrip';
 import { Stage } from '../../features/stage/Stage';
@@ -26,6 +27,7 @@ export function App({ store, ...memory }: StoreProps & PickerMemory) {
       <ModelRow store={store} viewport={viewport} />
       <SliderStrip store={store} />
       <Stage store={store} gesture={gesture} viewport={viewport} />
+      <LightRamp store={store} />
       <TargetTabs store={store} />
       <ColorPanel store={store} gesture={gesture} viewport={viewport} {...memory} />
       <MessageToast store={store} />

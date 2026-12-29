@@ -5,6 +5,8 @@ import {
   type LightRig,
   type MaterialConfig,
   type ModelType,
+  type PosterizeSteps,
+  type ViewportViewMode,
   builtInModelToShow,
   getActiveMaterial,
 } from '../state';
@@ -40,6 +42,8 @@ const FRAGMENT_SHADER = /* glsl */ `
   uniform vec3 uBaseColor;
   uniform vec3 uSpecColor;
   uniform float uGloss;
+  uniform vec3 uSssColor;
+  uniform float uSssStrength;
 
   uniform vec3 uKeyDir;
   uniform vec3 uKeyColor;
@@ -60,6 +64,9 @@ const FRAGMENT_SHADER = /* glsl */ `
   uniform float uRimIntensity;
   uniform float uRimSpread;
 
+  uniform int uViewMode;
+  uniform float uPosterizeSteps;
+
   vec3 toLinear(vec3 c) {
     return pow(max(c, vec3(0.0)), vec3(2.2));
   }
@@ -72,12 +79,105 @@ const FRAGMENT_SHADER = /* glsl */ `
     return x / (vec3(1.0) + x * 0.24);
   }
 
+  float srgbChannelToLinear(float c) {
+    return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4);
+  }
+
+  float linearChannelToSrgb(float c) {
+    float clamped = clamp(c, 0.0, 1.0);
+    return clamped <= 0.0031308 ? 12.92 * clamped : 1.055 * pow(clamped, 1.0 / 2.4) - 0.055;
+  }
+
+  float cbrtSafe(float x) {
+    return x <= 0.0 ? 0.0 : pow(x, 1.0 / 3.0);
+  }
+
+  vec3 srgbToOklab(vec3 srgb) {
+    vec3 c = clamp(srgb, vec3(0.0), vec3(1.0));
+    float lr = srgbChannelToLinear(c.r);
+    float lg = srgbChannelToLinear(c.g);
+    float lb = srgbChannelToLinear(c.b);
+
+    float l = cbrtSafe(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb);
+    float m = cbrtSafe(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb);
+    float s = cbrtSafe(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb);
+
+    return vec3(
+      0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+      1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+      0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s
+    );
+  }
+
+  vec3 oklabToLinearRgb(vec3 lab) {
+    float l_ = lab.x + 0.3963377774 * lab.y + 0.2158037573 * lab.z;
+    float m_ = lab.x - 0.1055613458 * lab.y - 0.0638541728 * lab.z;
+    float s_ = lab.x - 0.0894841775 * lab.y - 1.2914855480 * lab.z;
+
+    float l = l_ * l_ * l_;
+    float m = m_ * m_ * m_;
+    float s = s_ * s_ * s_;
+
+    return vec3(
+      +4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+      -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
+    );
+  }
+
+  bool inLinearGamut(vec3 rgb, float eps) {
+    return rgb.r >= -eps && rgb.r <= 1.0 + eps &&
+           rgb.g >= -eps && rgb.g <= 1.0 + eps &&
+           rgb.b >= -eps && rgb.b <= 1.0 + eps;
+  }
+
+  vec3 clampOklabToSrgbAtL(float L, float a, float b) {
+    float clampedL = clamp(L, 0.001, 0.999);
+    vec3 lin = oklabToLinearRgb(vec3(clampedL, a, b));
+    if (!inLinearGamut(lin, 1e-4)) {
+      float lo = 0.0;
+      float hi = 1.0;
+      for (int i = 0; i < 16; i++) {
+        float mid = (lo + hi) * 0.5;
+        vec3 candidate = oklabToLinearRgb(vec3(clampedL, a * mid, b * mid));
+        if (inLinearGamut(candidate, 0.0)) {
+          lo = mid;
+        } else {
+          hi = mid;
+        }
+      }
+      lin = oklabToLinearRgb(vec3(clampedL, a * lo, b * lo));
+    }
+    return vec3(
+      linearChannelToSrgb(lin.r),
+      linearChannelToSrgb(lin.g),
+      linearChannelToSrgb(lin.b)
+    );
+  }
+
+  vec3 applyViewModeColor(vec3 srgb) {
+    if (uViewMode == 0) return srgb;
+    vec3 lab = srgbToOklab(srgb);
+    if (uViewMode == 1) {
+      float L = clamp(lab.x, 0.0, 1.0);
+      float g = linearChannelToSrgb(L * L * L);
+      return vec3(g);
+    }
+    float steps = max(uPosterizeSteps, 1.0);
+    float band = min(floor(clamp(lab.x, 0.0, 1.0) * steps), steps - 1.0);
+    float quantizedL = (band + 0.5) / steps;
+    return clampOklabToSrgbAtL(quantizedL, lab.y, lab.z);
+  }
+
   void main() {
     vec3 N = normalize(vNormal);
     vec3 V = normalize(vViewDir);
 
     vec3 albedo = toLinear(uBaseColor);
     vec3 specTint = toLinear(uSpecColor);
+    vec3 scatterTint = toLinear(uSssColor);
+    float s = clamp(uSssStrength, 0.0, 1.0);
+    vec3 keyLin = toLinear(uKeyColor);
 
     float keyShadow = 1.0;
     #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
@@ -92,14 +192,24 @@ const FRAGMENT_SHADER = /* glsl */ `
       );
     #endif
 
-    // 1. Key Light (velvety studio diffuse + soft cast shadows + smooth GGX specular)
+    // 1. Key Light (velvety studio diffuse + shadow-preserving Gaussian terminator SSS + GGX specular)
     vec3 Lkey = normalize(uKeyDir);
     float ndlRaw = dot(N, Lkey);
     float wrap = clamp(uKeySpread * 0.42, 0.0, 0.42);
     float ndlWrap = max((ndlRaw + wrap) / (1.0 + wrap), 0.0);
     float keyTerm = ndlWrap * smoothstep(-wrap - 0.08, -wrap + 0.22, ndlRaw);
     float shadowVis = mix(0.18, 1.0, keyShadow);
-    vec3 keyDiff = albedo * toLinear(uKeyColor) * keyTerm * shadowVis * uKeyIntensity * 0.92;
+    float termCenter = -wrap * 0.25;
+    float dist = (ndlRaw - termCenter) / 0.22;
+    float gauss = exp(-dist * dist);
+    float shadowMask = smoothstep(-wrap - 0.12, -wrap + 0.18, ndlRaw);
+    vec3 sssScatter = scatterTint * (gauss * shadowMask * s * 0.32);
+    vec3 sssAbsorb = vec3(1.0) - (vec3(1.0) - scatterTint) * (gauss * shadowMask * s * 0.45);
+    vec3 shadowRgb = shadowVis <= 0.0
+      ? vec3(0.0)
+      : pow(vec3(shadowVis), mix(vec3(1.0), vec3(1.0) - scatterTint * 0.55, s));
+    vec3 diffFactor = (vec3(keyTerm) * sssAbsorb + sssScatter) * shadowRgb;
+    vec3 keyDiff = albedo * keyLin * diffFactor * uKeyIntensity * 0.92;
 
     vec3 H = normalize(Lkey + V);
     float ndh = max(dot(N, H), 0.0);
@@ -115,7 +225,16 @@ const FRAGMENT_SHADER = /* glsl */ `
     float Gl = ndlPos / (ndlPos * (1.0 - k) + k);
     float F = mix(0.03, 0.85, pow(1.0 - max(dot(H, V), 0.0), 5.0));
     float specBrdf = (D * Gv * Gl * F) / (4.0 * ndv * ndlPos + 0.001);
-    vec3 keySpec = specTint * toLinear(uKeyColor) * specBrdf * ndlPos * shadowVis * uKeyIntensity * mix(0.14, 1.15, clamp(uGloss, 0.0, 1.0));
+    vec3 keySpec = specTint * keyLin * specBrdf * ndlPos * shadowVis * uKeyIntensity * mix(0.14, 1.15, clamp(uGloss, 0.0, 1.0));
+
+    // View-dependent backlit transmission (Barré-Brisebois / Frostbite single-pass translucency)
+    vec3 backLightRaw = Lkey + N * 0.45;
+    vec3 backLightDir = length(backLightRaw) > 1e-5 ? normalize(backLightRaw) : Lkey;
+    float transBase = clamp(dot(V, -backLightDir), 0.0, 1.0);
+    float transKey = transBase * transBase * transBase;
+    float edge = max(1.0 - ndv, 0.0);
+    float thinMask = (edge > 0.0 ? pow(edge, 1.8) : 0.0) * (1.0 - smoothstep(-0.35, 0.25, ndlRaw));
+    vec3 sssBack = albedo * scatterTint * keyLin * transKey * thinMask * uKeyIntensity * s * 1.1;
 
     // 2. Sky Light (silky upper-hemisphere ambient dome — zero horizontal crease)
     float skyHemi = smoothstep(-0.55, 0.92, N.y);
@@ -141,8 +260,9 @@ const FRAGMENT_SHADER = /* glsl */ `
 
     // Luminous painterly base ambient so shadows stay readable & paintable (never crushed black)
     vec3 ambient = albedo * vec3(0.095);
-    vec3 linearColor = ambient + keyDiff + keySpec + skyDiff + backDiff + rimContrib;
-    gl_FragColor = vec4(toSrgb(softToneMap(linearColor)), 1.0);
+    vec3 linearColor = ambient + keyDiff + sssBack + keySpec + skyDiff + backDiff + rimContrib;
+    vec3 srgbColor = toSrgb(softToneMap(linearColor));
+    gl_FragColor = vec4(applyViewModeColor(srgbColor), 1.0);
   }
 `;
 
@@ -157,6 +277,8 @@ function createLitMaterial(): THREE.ShaderMaterial {
         uBaseColor: { value: new THREE.Vector3(0.5, 0.32, 0.8) },
         uSpecColor: { value: new THREE.Vector3(0.6, 1.0, 0.76) },
         uGloss: { value: 0.42 },
+        uSssColor: { value: new THREE.Vector3(220 / 255, 72 / 255, 48 / 255) },
+        uSssStrength: { value: 0 },
 
         uKeyDir: { value: new THREE.Vector3(-0.35, 0.42, 0.84) },
         uKeyColor: { value: new THREE.Vector3(0.47, 0.96, 0.82) },
@@ -176,6 +298,9 @@ function createLitMaterial(): THREE.ShaderMaterial {
         uRimColor: { value: new THREE.Vector3(1.0, 0.5, 0.75) },
         uRimIntensity: { value: 0.9 },
         uRimSpread: { value: 0.4 },
+
+        uViewMode: { value: 0 },
+        uPosterizeSteps: { value: 4.0 },
       },
     ]),
   });
@@ -196,16 +321,27 @@ function getWorldRimDir(lights: LightRig): THREE.Vector3 {
   return new THREE.Vector3(Math.cos(lights.rimAngle), Math.sin(lights.rimAngle), -0.22).normalize();
 }
 
+const VIEW_MODE_UNIFORM: Record<ViewportViewMode, number> = {
+  color: 0,
+  value: 1,
+  posterize: 2,
+};
+
 function applyUniforms(
   mat: THREE.ShaderMaterial,
   materialCfg: MaterialConfig,
-  lights: LightRig
+  lights: LightRig,
+  viewMode: ViewportViewMode = 'color',
+  posterizeSteps: PosterizeSteps = 4
 ): void {
   const [br, bg, bb] = rgbToNormalized(materialCfg.baseColor);
   const [sr, sg, sb] = rgbToNormalized(materialCfg.specColor);
+  const [sssr, sssg, sssb] = rgbToNormalized(materialCfg.sssColor);
   mat.uniforms.uBaseColor.value.set(br, bg, bb);
   mat.uniforms.uSpecColor.value.set(sr, sg, sb);
   mat.uniforms.uGloss.value = materialCfg.gloss;
+  mat.uniforms.uSssColor.value.set(sssr, sssg, sssb);
+  mat.uniforms.uSssStrength.value = materialCfg.sssStrength;
 
   const keyDir = getWorldKeyDir(lights);
   mat.uniforms.uKeyDir.value.copy(keyDir);
@@ -238,6 +374,9 @@ function applyUniforms(
   mat.uniforms.uBackColor.value.set(bkr, bkg, bkb);
   mat.uniforms.uBackIntensity.value = lights.back.intensity;
   mat.uniforms.uBackSpread.value = lights.back.spread;
+
+  mat.uniforms.uViewMode.value = VIEW_MODE_UNIFORM[viewMode];
+  mat.uniforms.uPosterizeSteps.value = posterizeSteps;
 }
 
 /** Close enough that the model fills the canvas between the strip and the tabs. */
@@ -253,6 +392,8 @@ export type ViewportState = Pick<
   | 'model'
   | 'customModelActive'
   | 'blurViewport'
+  | 'viewMode'
+  | 'posterizeSteps'
 >;
 
 interface Viewport3DCallbacks {
@@ -782,7 +923,13 @@ export class Viewport3D {
     this.keyShadowLight.target.position.set(0, 0, 0);
     this.keyShadowLight.target.updateMatrixWorld();
 
-    applyUniforms(this.primaryMat, getActiveMaterial(state), state.lights);
+    applyUniforms(
+      this.primaryMat,
+      getActiveMaterial(state),
+      state.lights,
+      state.viewMode,
+      state.posterizeSteps
+    );
 
     if (this.blurEnabled !== state.blurViewport) {
       this.blurEnabled = state.blurViewport;

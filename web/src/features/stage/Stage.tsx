@@ -2,7 +2,9 @@ import { type Ref, useImperativeHandle, useRef } from 'react';
 import { useStore } from 'zustand';
 import { Viewport3D } from '../../canvas/viewport3d';
 import { Pick } from '../../components/Pick';
+import { Seg } from '../../components/Seg';
 import { useWidget } from '../../components/useWidget';
+import type { PosterizeSteps } from '../../state';
 import type { AppData, StoreProps } from '../../store/appStore';
 import { selectViewport } from '../../store/slices';
 import { useBindFrame } from '../../store/useBindFrame';
@@ -15,6 +17,11 @@ interface StageProps extends StoreProps {
 }
 
 const selectAnglePad = (s: AppData) => s.anglePadOpen;
+const POSTERIZE_STEP_ITEMS: readonly (readonly [PosterizeSteps, string])[] = [
+  [3, '3'],
+  [4, '4'],
+  [5, '5'],
+];
 
 function ViewportHost({ store, gesture, viewport }: StageProps) {
   const host = useRef<HTMLDivElement>(null);
@@ -38,11 +45,36 @@ function ViewportHost({ store, gesture, viewport }: StageProps) {
 }
 
 export function Stage({ store, ...host }: StageProps) {
-  const { selectMaterial, swapMaterials } = store.getState();
+  const { selectMaterial, swapMaterials, toggleViewMode, setPosterizeSteps } = store.getState();
   const slot = useStore(store, (s) => s.activeMaterialSlot);
+  const viewMode = useStore(store, (s) => s.viewMode);
+  const posterizeSteps = useStore(store, (s) => s.posterizeSteps);
   return (
     <div className="relative min-h-0 flex-1 overflow-hidden">
       <ViewportHost store={store} {...host} />
+      <div className="absolute top-0 left-1 flex items-center gap-3 rounded-br-ui bg-ground px-2 pb-0.5">
+        <Pick
+          label="Value"
+          title="View OKLab lightness (grayscale)"
+          pressed={viewMode === 'value'}
+          onClick={() => toggleViewMode('value')}
+        />
+        <Pick
+          label="Posterize"
+          title="Quantize shading into value steps"
+          pressed={viewMode === 'posterize'}
+          onClick={() => toggleViewMode('posterize')}
+        />
+        <div hidden={viewMode !== 'posterize'}>
+          <Seg
+            label="Posterize steps"
+            items={POSTERIZE_STEP_ITEMS}
+            value={posterizeSteps}
+            onPick={setPosterizeSteps}
+            tight
+          />
+        </div>
+      </div>
       <div className="absolute bottom-0 left-1 flex gap-3.5 rounded-tr-ui bg-ground px-2 pb-0.5">
         <Pick
           label="Mat 1"

@@ -1,9 +1,9 @@
 import { type KeyboardEvent, useRef } from 'react';
 import { useStore } from 'zustand';
 import { clamp } from '../../color/conversions';
-import { glossLabel, lightOfTarget } from '../../pickerTabs';
+import { glossLabel, lightOfTarget, sssLabel } from '../../pickerTabs';
 import type { AppData, StoreProps, StripProp } from '../../store/appStore';
-import { selectGloss, selectIntensity, selectSpread } from '../../store/slices';
+import { selectGloss, selectIntensity, selectSpread, selectSssStrength } from '../../store/slices';
 import { useBindFrame } from '../../store/useBindFrame';
 
 const ARROW_DIRECTION: Record<string, number> = {
@@ -64,13 +64,14 @@ function StripSlider({ store, prop, label, min, max, step, select, format }: Str
   );
 }
 
-/** Gloss, or the settings of the selected light. */
+/** Material sliders, or the settings of the selected light. */
 export function SliderStrip({ store }: StoreProps) {
   const lightSelected = useStore(store, (s) => lightOfTarget(s.activeTarget) !== null);
   const gloss = useStore(store, (s) => glossLabel(s.activeTarget, s.activeMaterialSlot));
+  const sss = useStore(store, (s) => sssLabel(s.activeTarget, s.activeMaterialSlot));
   return (
     <div className="h-11 shrink-0 px-3 pt-1.5">
-      <div className="flex" hidden={lightSelected}>
+      <div className="flex gap-5" hidden={lightSelected}>
         <StripSlider
           store={store}
           prop="gloss"
@@ -79,6 +80,16 @@ export function SliderStrip({ store }: StoreProps) {
           max={1}
           step={0.01}
           select={selectGloss}
+          format={percent}
+        />
+        <StripSlider
+          store={store}
+          prop="sssStrength"
+          label={sss}
+          min={0}
+          max={1}
+          step={0.01}
+          select={selectSssStrength}
           format={percent}
         />
       </div>

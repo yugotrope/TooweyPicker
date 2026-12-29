@@ -6,6 +6,7 @@ export type LightId = 'key' | 'sky' | 'back' | 'rim';
 export type ColorTarget =
   | 'base'
   | 'spec'
+  | 'sss'
   | 'key'
   | 'sky'
   | 'back'
@@ -17,6 +18,8 @@ export type ColorTarget =
   | 'direct';
 
 export type ModelType = 'sphere' | 'planar';
+export type ViewportViewMode = 'color' | 'value' | 'posterize';
+export type PosterizeSteps = 3 | 4 | 5;
 export type WheelShape = 'triangle' | 'square';
 export type PickerMode = 'wheel' | 'luma';
 
@@ -26,10 +29,15 @@ interface LightConfig {
   spread: number;    // 0.1..1.0 (wrap / softness)
 }
 
+export const DEFAULT_SSS_COLOR: RGB = { r: 220, g: 72, b: 48 };
+export const DEFAULT_SSS_STRENGTH = 0;
+
 export interface MaterialConfig {
   baseColor: RGB;
   specColor: RGB;
   gloss: number; // 0..1
+  sssColor: RGB;
+  sssStrength: number; // 0..1
 }
 
 export interface LightRig {
@@ -53,6 +61,7 @@ interface MaterialPreset {
 
 export interface AppState {
   activeTarget: ColorTarget;
+  activeRampIndex: number | null;
   activeMaterialSlot: 0 | 1; // Mat 1 / Mat 2
   materials: [MaterialConfig, MaterialConfig];
   lights: LightRig;
@@ -68,6 +77,8 @@ export interface AppState {
   lockedOklabL: number;
   liveSync: boolean;
   blurViewport: boolean;
+  viewMode: ViewportViewMode;
+  posterizeSteps: PosterizeSteps;
   model: ModelType;
   /** An imported model is displayed instead of the built-in `model`. */
   customModelActive: boolean;
@@ -93,6 +104,7 @@ export function getTargetColor(
   switch (target) {
     case 'base': return getActiveMaterial(state).baseColor;
     case 'spec': return getActiveMaterial(state).specColor;
+    case 'sss': return getActiveMaterial(state).sssColor;
     case 'key': return state.lights.key.color;
     case 'sky': return state.lights.sky.color;
     case 'back': return state.lights.back.color;
@@ -131,7 +143,49 @@ export function cloneMaterial(m: MaterialConfig): MaterialConfig {
     baseColor: { ...m.baseColor },
     specColor: { ...m.specColor },
     gloss: m.gloss,
+    sssColor: { ...m.sssColor },
+    sssStrength: m.sssStrength,
   };
+}
+
+function isRgb(value: unknown): value is RGB {
+  if (typeof value !== 'object' || value === null) return false;
+  const { r, g, b } = value as Record<string, unknown>;
+  return (
+    typeof r === 'number' && Number.isFinite(r) &&
+    typeof g === 'number' && Number.isFinite(g) &&
+    typeof b === 'number' && Number.isFinite(b)
+  );
+}
+
+export function hydrateMaterial(raw: Partial<MaterialConfig>): MaterialConfig {
+  const sssColor = isRgb(raw.sssColor)
+    ? { r: raw.sssColor.r, g: raw.sssColor.g, b: raw.sssColor.b }
+    : { ...DEFAULT_SSS_COLOR };
+  const sssStrength =
+    typeof raw.sssStrength === 'number' && Number.isFinite(raw.sssStrength)
+      ? Math.min(1, Math.max(0, raw.sssStrength))
+      : DEFAULT_SSS_STRENGTH;
+  return {
+    baseColor: { ...raw.baseColor! },
+    specColor: { ...raw.specColor! },
+    gloss: raw.gloss ?? 0.5,
+    sssColor,
+    sssStrength,
+  };
+}
+
+export function hydratePresets(raw: unknown): (MaterialPreset | null)[] | null {
+  if (!Array.isArray(raw) || raw.length !== 6) return null;
+  return raw.map((slot) => {
+    if (slot === null) return null;
+    const preset = slot as MaterialPreset;
+    return {
+      ...preset,
+      material: hydrateMaterial(preset.material),
+      lights: cloneRig(preset.lights),
+    };
+  });
 }
 
 export function createDefaultPresets(): (MaterialPreset | null)[] {
@@ -147,12 +201,24 @@ export function createDefaultPresets(): (MaterialPreset | null)[] {
   return [
     {
       name: 'Violet Mint',
-      material: { baseColor: { r: 128, g: 82, b: 205 }, specColor: { r: 155, g: 255, b: 195 }, gloss: 0.42 },
+      material: {
+        baseColor: { r: 128, g: 82, b: 205 },
+        specColor: { r: 155, g: 255, b: 195 },
+        gloss: 0.42,
+        sssColor: { ...DEFAULT_SSS_COLOR },
+        sssStrength: DEFAULT_SSS_STRENGTH,
+      },
       lights: baseRig(),
     },
     {
       name: 'Neon Rose',
-      material: { baseColor: { r: 168, g: 76, b: 186 }, specColor: { r: 255, g: 190, b: 240 }, gloss: 0.58 },
+      material: {
+        baseColor: { r: 168, g: 76, b: 186 },
+        specColor: { r: 255, g: 190, b: 240 },
+        gloss: 0.58,
+        sssColor: { ...DEFAULT_SSS_COLOR },
+        sssStrength: DEFAULT_SSS_STRENGTH,
+      },
       lights: {
         ...baseRig(),
         key: { color: { r: 255, g: 190, b: 245 }, intensity: 1.2, spread: 0.5 },
@@ -161,7 +227,13 @@ export function createDefaultPresets(): (MaterialPreset | null)[] {
     },
     {
       name: 'Aqua Studio',
-      material: { baseColor: { r: 58, g: 148, b: 210 }, specColor: { r: 185, g: 255, b: 255 }, gloss: 0.65 },
+      material: {
+        baseColor: { r: 58, g: 148, b: 210 },
+        specColor: { r: 185, g: 255, b: 255 },
+        gloss: 0.65,
+        sssColor: { ...DEFAULT_SSS_COLOR },
+        sssStrength: DEFAULT_SSS_STRENGTH,
+      },
       lights: {
         ...baseRig(),
         key: { color: { r: 160, g: 250, b: 255 }, intensity: 1.25, spread: 0.5 },
@@ -171,7 +243,13 @@ export function createDefaultPresets(): (MaterialPreset | null)[] {
     },
     {
       name: 'Cobalt Dusk',
-      material: { baseColor: { r: 78, g: 108, b: 212 }, specColor: { r: 190, g: 225, b: 255 }, gloss: 0.5 },
+      material: {
+        baseColor: { r: 78, g: 108, b: 212 },
+        specColor: { r: 190, g: 225, b: 255 },
+        gloss: 0.5,
+        sssColor: { ...DEFAULT_SSS_COLOR },
+        sssStrength: DEFAULT_SSS_STRENGTH,
+      },
       lights: {
         ...baseRig(),
         key: { color: { r: 195, g: 230, b: 255 }, intensity: 1.1, spread: 0.6 },
@@ -181,7 +259,13 @@ export function createDefaultPresets(): (MaterialPreset | null)[] {
     },
     {
       name: 'Warm Gold',
-      material: { baseColor: { r: 214, g: 168, b: 92 }, specColor: { r: 255, g: 245, b: 200 }, gloss: 0.55 },
+      material: {
+        baseColor: { r: 214, g: 168, b: 92 },
+        specColor: { r: 255, g: 245, b: 200 },
+        gloss: 0.55,
+        sssColor: { ...DEFAULT_SSS_COLOR },
+        sssStrength: DEFAULT_SSS_STRENGTH,
+      },
       lights: {
         ...baseRig(),
         key: { color: { r: 255, g: 235, b: 175 }, intensity: 1.2, spread: 0.55 },
@@ -192,7 +276,13 @@ export function createDefaultPresets(): (MaterialPreset | null)[] {
     },
     {
       name: 'Skin Daylight',
-      material: { baseColor: { r: 222, g: 166, b: 142 }, specColor: { r: 255, g: 232, b: 220 }, gloss: 0.28 },
+      material: {
+        baseColor: { r: 222, g: 166, b: 142 },
+        specColor: { r: 255, g: 232, b: 220 },
+        gloss: 0.28,
+        sssColor: { r: 218, g: 68, b: 44 },
+        sssStrength: 0.45,
+      },
       lights: {
         ...baseRig(),
         key: { color: { r: 255, g: 242, b: 218 }, intensity: 1.15, spread: 0.65 },
@@ -209,10 +299,17 @@ export function createInitialState(): AppState {
   const first = presets[0]!;
   return {
     activeTarget: 'base',
+    activeRampIndex: null,
     activeMaterialSlot: 0,
     materials: [
       cloneMaterial(first.material),
-      { baseColor: { r: 168, g: 64, b: 178 }, specColor: { r: 255, g: 210, b: 255 }, gloss: 0.62 },
+      {
+        baseColor: { r: 168, g: 64, b: 178 },
+        specColor: { r: 255, g: 210, b: 255 },
+        gloss: 0.62,
+        sssColor: { ...DEFAULT_SSS_COLOR },
+        sssStrength: DEFAULT_SSS_STRENGTH,
+      },
     ],
     lights: cloneRig(first.lights),
     currentColor: { ...first.material.baseColor },
@@ -224,6 +321,8 @@ export function createInitialState(): AppState {
     lockedOklabL: 0.55,
     liveSync: true,
     blurViewport: false,
+    viewMode: 'color',
+    posterizeSteps: 4,
     model: 'sphere',
     customModelActive: false,
     modelRotation: { yaw: 0, pitch: 0 },

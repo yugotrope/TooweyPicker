@@ -10,6 +10,7 @@ const onTabs =
     tabs.includes(state.view.tab) ? select(state) : null;
 
 export const selectGloss = (s: AppData) => getActiveMaterial(s).gloss;
+export const selectSssStrength = (s: AppData) => getActiveMaterial(s).sssStrength;
 
 /** Null while no light is selected and the strip shows Gloss. */
 const selectOfLight = (prop: 'intensity' | 'spread') => (s: AppData) => {
@@ -37,6 +38,16 @@ export const selectViewport = (s: AppData) => ({
   customModelActive: s.customModelActive,
   importCount: s.importCount,
   blurViewport: s.blurViewport,
+  viewMode: s.viewMode,
+  posterizeSteps: s.posterizeSteps,
+});
+
+export const selectLightRamp = (s: AppData) => ({
+  materials: s.materials,
+  activeMaterialSlot: s.activeMaterialSlot,
+  lights: s.lights,
+  viewMode: s.viewMode,
+  posterizeSteps: s.posterizeSteps,
 });
 
 export const selectWheel = onTabs(['wheel'], (s) => ({

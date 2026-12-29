@@ -80,7 +80,9 @@ const button = (name: string) => shown(screen.getAllByRole('button', { name, hid
 const slider = (name: string) =>
   shown(screen.getAllByRole<HTMLInputElement>('slider', { name, hidden: true }));
 const rangeOf = (label: string) =>
-  shown(screen.getAllByText(label)).closest('label')!.querySelector('input')!;
+  shown(screen.getAllByText(label).filter((el) => el.closest('label') !== null))
+    .closest('label')!
+    .querySelector('input')!;
 const hexField = () => shown(screen.getAllByLabelText<HTMLInputElement>('Hex color'));
 const wheel = () => screen.getByLabelText('Color wheel');
 const palette = () => screen.getByLabelText('Every color at the current value').parentElement!;
@@ -175,6 +177,7 @@ describe('dragging', () => {
     ['a slider next to the wheel', () => slider('Red'), native, {}, ['RGB'], (s) => s.currentColor],
     ['a mixer corner', () => slider('Hue'), native, {}, ['Mixer', 'Edit the top left mixer corner'], (s) => s.mixerCorners.tl],
     ['gloss', () => rangeOf('Gloss'), range, {}, [], (s) => s.materials[0].gloss],
+    ['sss', () => rangeOf('SSS'), range, {}, [], (s) => s.materials[0].sssStrength],
     ['light intensity', () => rangeOf('Intensity'), range, {}, ['Key'], (s) => s.lights.key.intensity],
     ['light spread', () => rangeOf('Spread'), range, {}, ['Rim'], (s) => s.lights.rim.spread],
     ['the key light', handle('Drag to move the key light'), native, {}, [], (s) => s.lights.keyPos],
@@ -386,32 +389,62 @@ it('moves the Full palette scale along luma while strong color is on', () => {
 });
 
 describe('the slider strip', () => {
-  it('shows Gloss, or the settings of the selected light', () => {
+  it('shows Gloss and SSS, or the settings of the selected light', () => {
     mount();
-    const visible = () => ['Gloss', 'Gloss of Mat 1', 'Intensity', 'Spread'].filter((label) => screen.queryAllByText(label).some(isShown));
-    expect(visible()).toEqual(['Gloss']);
+    const visible = () =>
+      ['Gloss', 'Gloss of Mat 1', 'SSS', 'SSS of Mat 1', 'Intensity', 'Spread'].filter((label) =>
+        screen.queryAllByText(label).some((el) => el.closest('label') !== null && isShown(el))
+      );
+    expect(visible()).toEqual(['Gloss', 'SSS']);
+    click('SSS');
+    expect(visible()).toEqual(['Gloss', 'SSS']);
     click('Rim');
     expect(visible()).toEqual(['Intensity', 'Spread']);
     act(() => drag(canvas()));
-    expect(visible()).toEqual(['Gloss of Mat 1']);
+    expect(visible()).toEqual(['Gloss of Mat 1', 'SSS of Mat 1']);
   });
 
   it('moves ten steps with Shift and leaves plain arrows to the browser', () => {
     const { get } = mount();
     const gloss = rangeOf('Gloss');
-    const key = (init: KeyboardEventInit) => {
+    const key = (el: HTMLInputElement, init: KeyboardEventInit) => {
       const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
-      act(() => void gloss.dispatchEvent(event));
+      act(() => void el.dispatchEvent(event));
       return event.defaultPrevented;
     };
-    expect(key({ key: 'ArrowRight', shiftKey: true })).toBe(true);
+    expect(key(gloss, { key: 'ArrowRight', shiftKey: true })).toBe(true);
     expect(get().materials[0].gloss).toBeCloseTo(0.52);
-    expect(key({ key: 'ArrowDown', shiftKey: true })).toBe(true);
+    expect(key(gloss, { key: 'ArrowDown', shiftKey: true })).toBe(true);
     expect(get().materials[0].gloss).toBeCloseTo(0.42);
-    expect(key({ key: 'ArrowRight' })).toBe(false);
-    expect(key({ key: 'Tab', shiftKey: true })).toBe(false);
-    for (let i = 0; i < 9; i++) key({ key: 'ArrowUp', shiftKey: true });
+    expect(key(gloss, { key: 'ArrowRight' })).toBe(false);
+    expect(key(gloss, { key: 'Tab', shiftKey: true })).toBe(false);
+    for (let i = 0; i < 9; i++) key(gloss, { key: 'ArrowUp', shiftKey: true });
     expect(get().materials[0].gloss).toBe(1);
+
+    const sss = rangeOf('SSS');
+    expect(key(sss, { key: 'ArrowRight', shiftKey: true })).toBe(true);
+    expect(get().materials[0].sssStrength).toBeCloseTo(0.1);
+    expect(key(sss, { key: 'ArrowDown', shiftKey: true })).toBe(true);
+    expect(get().materials[0].sssStrength).toBeCloseTo(0);
+    expect(key(sss, { key: 'ArrowRight' })).toBe(false);
+  });
+});
+
+describe('target tabs', () => {
+  it('shows all 7 tabs in order and keeps the SSS dot true-color at zero strength', () => {
+    const { get } = mount();
+    const nav = screen.getByRole('navigation', { name: 'What to edit' });
+    const labels = [...nav.querySelectorAll('button')].map((b) => b.textContent);
+    expect(labels).toEqual(['Base', 'Highlight', 'SSS', 'Key', 'Sky', 'Bounce', 'Rim']);
+
+    const sssBtn = button('SSS');
+    const dot = sssBtn.querySelector('span')!;
+    expect(get().materials[0].sssStrength).toBe(0);
+    expect(dot.style.backgroundColor).toBe(css(get().materials[0].sssColor));
+
+    click('SSS');
+    expect(get().activeTarget).toBe('sss');
+    expect(isPressed('SSS')).toBe(true);
   });
 });
 
@@ -487,5 +520,101 @@ describe('controls', () => {
     expect(bridge.setWindowFocusable.mock.calls).toEqual([[true], [false]]);
     expect(get().currentColor).toEqual(RED);
     expect(bridge.pushColor).toHaveBeenCalledTimes(1);
+  });
+
+  it('toggles Value and Posterize view modes and shows step buttons only in Posterize', () => {
+    const { get } = mount();
+    const stepsGroup = () => screen.getByRole('group', { name: 'Posterize steps', hidden: true });
+    expect([isPressed('Value'), isPressed('Posterize'), isShown(stepsGroup())]).toEqual([
+      false, false, false,
+    ]);
+
+    click('Value');
+    expect([isPressed('Value'), isPressed('Posterize'), isShown(stepsGroup())]).toEqual([
+      true, false, false,
+    ]);
+    expect(get().viewMode).toBe('value');
+
+    click('Posterize');
+    expect([isPressed('Value'), isPressed('Posterize'), isShown(stepsGroup())]).toEqual([
+      false, true, true,
+    ]);
+    expect(get().viewMode).toBe('posterize');
+    expect(isPressed('4')).toBe(true);
+
+    click('3');
+    expect(get().posterizeSteps).toBe(3);
+    expect([isPressed('3'), isPressed('4'), isPressed('5')]).toEqual([true, false, false]);
+
+    click('5');
+    expect(get().posterizeSteps).toBe(5);
+    expect(isPressed('5')).toBe(true);
+
+    click('Posterize');
+    expect([isPressed('Value'), isPressed('Posterize'), isShown(stepsGroup())]).toEqual([
+      false, false, false,
+    ]);
+    expect(get().viewMode).toBe('color');
+  });
+});
+
+describe('light ramp', () => {
+  it('renders 5 swatches between Stage and TargetTabs with label + hex metadata', () => {
+    const { container } = mount();
+    const rampGroup = screen.getByRole('group', { name: 'Light ramp' });
+    const nav = screen.getByRole('navigation', { name: 'What to edit' });
+    const stageEl = container.querySelector('.viewport-canvas')!.closest('section, div')!;
+    expect(stageEl.compareDocumentPosition(rampGroup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(rampGroup.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const swatches = within(rampGroup).getAllByRole('button');
+    expect(swatches).toHaveLength(5);
+    const expectedLabels = ['Highlight', 'Lit', 'Terminator', 'Core Shadow', 'Bounce'];
+    swatches.forEach((btn, i) => {
+      const label = expectedLabels[i];
+      expect(btn.textContent).toBe('');
+      expect(btn.title).toMatch(new RegExp(`^${label} — #[0-9A-F]{6}$`));
+      expect(btn.getAttribute('aria-label')).toMatch(new RegExp(`^${label} #[0-9A-F]{6}$`));
+      expect(btn.style.backgroundColor).toMatch(/^rgb\(/);
+      expect(btn.getAttribute('aria-pressed')).toBe('false');
+    });
+  });
+
+  it('picks the swatch color on click, marks it pressed, and syncs to CSP', () => {
+    const { get, bridge } = mount();
+    const rampGroup = screen.getByRole('group', { name: 'Light ramp' });
+    const swatches = within(rampGroup).getAllByRole('button');
+
+    act(() => swatches[2].click());
+    expect(swatches[2].getAttribute('aria-pressed')).toBe('true');
+    expect(swatches[0].getAttribute('aria-pressed')).toBe('false');
+    expect(get().activeTarget).toBe('direct');
+    expect(get().activeRampIndex).toBe(2);
+    expect(bridge.pushColor).toHaveBeenCalledTimes(1);
+    expect(swatches[2].style.backgroundColor).toBe(css(get().currentColor));
+
+    click('Base');
+    expect(swatches[2].getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('moves focus between swatches with ArrowLeft and ArrowRight', () => {
+    mount();
+    const rampGroup = screen.getByRole('group', { name: 'Light ramp' });
+    const swatches = within(rampGroup).getAllByRole('button');
+
+    act(() => swatches[0].focus());
+    expect(document.activeElement).toBe(swatches[0]);
+
+    act(() => press(swatches[0], 'ArrowRight'));
+    expect(document.activeElement).toBe(swatches[1]);
+
+    act(() => press(swatches[1], 'ArrowLeft'));
+    expect(document.activeElement).toBe(swatches[0]);
+
+    act(() => press(swatches[0], 'ArrowLeft'));
+    expect(document.activeElement).toBe(swatches[4]);
+
+    act(() => press(swatches[4], 'ArrowRight'));
+    expect(document.activeElement).toBe(swatches[0]);
   });
 });

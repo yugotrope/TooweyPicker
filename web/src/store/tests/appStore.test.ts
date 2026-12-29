@@ -1,13 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type RGB, rgbToHsv, rgbToOklab } from '../../color/conversions';
 import { DEFAULT_SETTINGS } from '../../cspBridge';
-import { type ColorTarget, createDefaultPresets, getTargetColor } from '../../state';
+import {
+  type ColorTarget,
+  DEFAULT_SSS_COLOR,
+  DEFAULT_SSS_STRENGTH,
+  createDefaultPresets,
+  getTargetColor,
+} from '../../state';
 import { setup } from './fakes';
 
 const RED: RGB = { r: 200, g: 20, b: 30 };
 const BLUE: RGB = { r: 20, g: 40, b: 220 };
 const TARGETS: ColorTarget[] = [
-  'base', 'spec', 'key', 'sky', 'back', 'rim', 'cornerTL', 'cornerTR', 'cornerBL', 'cornerBR',
+  'base', 'spec', 'sss', 'key', 'sky', 'back', 'rim', 'cornerTL', 'cornerTR', 'cornerBL', 'cornerBR',
 ];
 
 beforeEach(() => void vi.useFakeTimers());
@@ -385,15 +391,43 @@ describe('presets', () => {
     expect(get().toast?.text).toBe('This slot is empty');
     warn.mockRestore();
   });
+
+  it('hydrates legacy v1.0.2 presets missing SSS fields when loading from storage', async () => {
+    const { get, bridge } = setup();
+    const legacy = createDefaultPresets().map((preset) => {
+      const { sssColor: _c, sssStrength: _s, ...material } = preset!.material;
+      return { ...preset!, material };
+    });
+    bridge.loadPresets.mockResolvedValueOnce(JSON.stringify(legacy));
+    await get().loadSavedPresets();
+    expect(get().presets[0]!.material.sssColor).toEqual(DEFAULT_SSS_COLOR);
+    expect(get().presets[0]!.material.sssStrength).toBe(DEFAULT_SSS_STRENGTH);
+    get().choosePreset(0);
+    expect(get().materials[0].sssColor).toEqual(DEFAULT_SSS_COLOR);
+    expect(get().materials[0].sssStrength).toBe(DEFAULT_SSS_STRENGTH);
+  });
 });
 
 describe('scene', () => {
-  it('shows the swapped material under the current selection', () => {
+  it('shows the swapped material under the current selection and preserves per-material SSS', () => {
     const { get } = setup();
+    get().selectTarget('sss');
+    get().applyColorToActiveTarget(RED, { commit: true });
+    get().setStripValue('sssStrength', 0.65);
+    get().selectMaterial(1);
+    get().applyColorToActiveTarget(BLUE, { commit: true });
+    get().setStripValue('sssStrength', 0.2);
+    get().selectMaterial(0);
+
     const [first, second] = get().materials;
     get().swapMaterials();
     expect(get().materials).toEqual([second, first]);
-    expect(get().currentColor).toEqual(second.baseColor);
+    expect(get().materials[0].sssColor).toEqual(BLUE);
+    expect(get().materials[0].sssStrength).toBe(0.2);
+    expect(get().materials[1].sssColor).toEqual(RED);
+    expect(get().materials[1].sssStrength).toBe(0.65);
+    expect(get().currentColor).toEqual(BLUE);
+
     get().sampleColor(RED, true);
     get().swapMaterials();
     expect(get().currentColor).toEqual(RED);
@@ -402,12 +436,105 @@ describe('scene', () => {
   it('sends the slider strip to the selected light, or to the active material', () => {
     const { get } = setup();
     get().setStripValue('gloss', 0.9);
+    get().setStripValue('sssStrength', 0.45);
     get().setStripValue('intensity', 1.9);
     expect(get().materials[0].gloss).toBe(0.9);
+    expect(get().materials[0].sssStrength).toBe(0.45);
     expect(get().lights.key.intensity).not.toBe(1.9);
     get().selectTarget('key');
     get().setStripValue('intensity', 1.9);
     expect(get().lights.key.intensity).toBe(1.9);
+  });
+
+  it('toggles Value and Posterize mutually exclusively and updates posterize steps', () => {
+    const { get } = setup();
+    expect(get().viewMode).toBe('color');
+    expect(get().posterizeSteps).toBe(4);
+
+    get().toggleViewMode('value');
+    expect(get().viewMode).toBe('value');
+
+    get().toggleViewMode('posterize');
+    expect(get().viewMode).toBe('posterize');
+
+    get().toggleViewMode('posterize');
+    expect(get().viewMode).toBe('color');
+
+    get().toggleViewMode('value');
+    expect(get().viewMode).toBe('value');
+    get().toggleViewMode('value');
+    expect(get().viewMode).toBe('color');
+
+    get().setPosterizeSteps(3);
+    expect(get().posterizeSteps).toBe(3);
+    get().setPosterizeSteps(5);
+    expect(get().posterizeSteps).toBe(5);
+  });
+});
+
+describe('light ramp', () => {
+  it('picks a ramp swatch as a direct color, sets activeRampIndex, and syncs to CSP', () => {
+    const { get, bridge } = setup();
+    get().toggleLiveSync();
+    const originalBase = get().materials[0].baseColor;
+    expect(get().activeRampIndex).toBeNull();
+
+    get().pickRampSwatch(2, RED);
+    expect(get().activeRampIndex).toBe(2);
+    expect(get().activeTarget).toBe('direct');
+    expect(get().currentColor).toEqual(RED);
+    expect(get().materials[0].baseColor).toEqual(originalBase);
+    expect(bridge.pushColor).toHaveBeenCalledTimes(1);
+    expect(bridge.pushColor.mock.lastCall![0]).toEqual(RED);
+    expect(bridge.broadcastPickerColor).toHaveBeenCalledTimes(1);
+  });
+
+  it('updates previousColor across consecutive ramp swatch clicks', () => {
+    const { get } = setup();
+    const start = get().currentColor;
+    get().pickRampSwatch(0, RED);
+    expect(get().previousColor).toEqual(start);
+    expect(get().currentColor).toEqual(RED);
+
+    get().pickRampSwatch(3, BLUE);
+    expect(get().previousColor).toEqual(RED);
+    expect(get().currentColor).toEqual(BLUE);
+
+    get().restorePreviousColor();
+    expect(get().currentColor).toEqual(RED);
+    expect(get().activeRampIndex).toBeNull();
+  });
+
+  it('clears activeRampIndex on non-ramp edits, target switches, scene changes, and external colors', () => {
+    const actions: [string, (get: ReturnType<typeof setup>['get']) => void][] = [
+      ['applyColorToActiveTarget', (get) => get().applyColorToActiveTarget(BLUE, { commit: true })],
+      ['applyValue', (get) => get().applyValue(0.5, BLUE, true)],
+      ['applySliderColor', (get) => get().applySliderColor(BLUE, 220, true)],
+      ['sampleColor', (get) => get().sampleColor(BLUE, true)],
+      ['pickMix', (get) => get().pickMix(BLUE)],
+      ['restorePreviousColor', (get) => get().restorePreviousColor()],
+      ['selectTarget', (get) => get().selectTarget('key')],
+      ['selectMaterial', (get) => get().selectMaterial(1)],
+      ['swapMaterials', (get) => get().swapMaterials()],
+      ['choosePreset', (get) => get().choosePreset(2)],
+      ['receiveCspColor', (get) => get().receiveCspColor(BLUE)],
+      ['receivePopupColor', (get) => get().receivePopupColor({ source: 'popup', ...BLUE })],
+      ['receiveBaseColor', (get) => get().receiveBaseColor(BLUE)],
+      ['setBaseToCurrent', (get) => get().setBaseToCurrent()],
+      ['setStripValue', (get) => get().setStripValue('gloss', 0.8)],
+      ['setKeyPos', (get) => get().setKeyPos({ x: 0.2, y: 0.3, z: 0.9 })],
+      ['setRim', (get) => get().setRim(0.5, { x: 0.8, y: 0.4, z: -0.2 })],
+      ['toggleViewMode', (get) => get().toggleViewMode('value')],
+      ['setPosterizeSteps', (get) => get().setPosterizeSteps(3)],
+    ];
+
+    for (const [name, run] of actions) {
+      const { get } = setup();
+      get().pickRampSwatch(1, RED);
+      expect(get().activeRampIndex, name).toBe(1);
+      run(get);
+      expect(get().activeRampIndex, name).toBeNull();
+    }
   });
 });
 
