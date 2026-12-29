@@ -225,8 +225,10 @@ const FRAGMENT_SHADER = /* glsl */ `
     // View-dependent backlit transmission (Barré-Brisebois / Frostbite single-pass translucency)
     vec3 backLightRaw = Lkey + N * 0.45;
     vec3 backLightDir = length(backLightRaw) > 1e-5 ? normalize(backLightRaw) : Lkey;
-    float transKey = pow(clamp(dot(V, -backLightDir), 0.0, 1.0), 3.0);
-    float thinMask = pow(max(1.0 - ndv, 0.0), 1.8) * (1.0 - smoothstep(-0.35, 0.25, ndlRaw));
+    float transBase = clamp(dot(V, -backLightDir), 0.0, 1.0);
+    float transKey = transBase * transBase * transBase;
+    float edge = max(1.0 - ndv, 0.0);
+    float thinMask = (edge > 0.0 ? pow(edge, 1.8) : 0.0) * (1.0 - smoothstep(-0.35, 0.25, ndlRaw));
     vec3 sssBack = albedo * scatterTint * keyLin * transKey * thinMask * uKeyIntensity * s * 1.1;
 
     // 2. Sky Light (silky upper-hemisphere ambient dome — zero horizontal crease)

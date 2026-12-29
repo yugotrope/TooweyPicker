@@ -114,11 +114,13 @@ describe('computeLightRamp', () => {
       back: { ...defaultLights.back, intensity: 0 },
       rim: { ...defaultLights.rim, intensity: 0 },
     };
-    const off = computeLightRamp(darkBase, keyOnlyLights, 'color', 4);
-    const full = computeLightRamp({ ...darkBase, sssStrength: 1 }, keyOnlyLights, 'color', 4);
-    expect(full).toEqual(off);
-    for (const { rgb, label } of full) {
-      expect(rgb, label).toEqual({ r: 0, g: 0, b: 0 });
+    for (const rig of [keyOnlyLights, { ...keyOnlyLights, keyPos: { x: 0, y: 0.2, z: -0.98 } }]) {
+      const off = computeLightRamp(darkBase, rig, 'color', 4);
+      const full = computeLightRamp({ ...darkBase, sssStrength: 1 }, rig, 'color', 4);
+      expect(full).toEqual(off);
+      for (const { rgb, label } of full) {
+        expect(rgb, label).toEqual({ r: 0, g: 0, b: 0 });
+      }
     }
   });
 
