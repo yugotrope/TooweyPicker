@@ -60,12 +60,6 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
-function softplus(x: number, sigma: number): number {
-  const s = Math.max(sigma, 1e-4);
-  const t = x / s;
-  return s * (Math.max(t, 0) + Math.log(1 + Math.exp(-Math.abs(t))));
-}
-
 function toLinear(rgb: RGB): Color3 {
   const [r, g, b] = rgbToNormalized(rgb);
   return [
@@ -149,7 +143,6 @@ function upwardTangent(Lkey: Vec3, fallback: Vec3): Vec3 {
 interface PreparedScene {
   albedo: Color3;
   specTint: Color3;
-  scatterProfile: Color3;
   sssLin: Color3;
   gloss: number;
   sssStrength: number;
@@ -174,7 +167,6 @@ function evaluateSurface(scene: PreparedScene, N: Vec3, V: Vec3, shadowVis = 1.0
   const {
     albedo,
     specTint,
-    scatterProfile,
     sssLin: scatterTint,
     gloss,
     sssStrength,
@@ -241,14 +233,18 @@ function evaluateSurface(scene: PreparedScene, N: Vec3, V: Vec3, shadowVis = 1.0
     (1 - clamp(dot(N, V), 0, 1)) ** mix(3.6, 1.45, clamp(rimSpread, 0, 1));
   const rimDirMask = smoothstep(-0.35, 0.65, dot(N, Lrim));
 
-  const baseSigma = 0.05 + wrap * 0.22;
+  const termCenter = -wrap * 0.25;
+  const dist = (ndlRaw - termCenter) / 0.22;
+  const gauss = Math.exp(-dist * dist);
+  const shadowMask = smoothstep(-wrap - 0.12, -wrap + 0.18, ndlRaw);
   const linear: Color3 = [0, 0, 0];
   for (let i = 0; i < 3; i++) {
-    const sigma = baseSigma + scatterProfile[i] * (s * 0.34);
-    const sssDiffTerm = softplus(ndlRaw, sigma) / (1 + sigma * 0.35);
-    const shadowRgb = Math.max(safeShadowVis, 1e-4) ** mix(1, 1 - scatterTint[i] * 0.55, s);
+    const sssScatter = scatterTint[i] * (gauss * shadowMask * s * 0.32);
+    const sssAbsorb = 1 - (1 - scatterTint[i]) * (gauss * shadowMask * s * 0.45);
+    const shadowRgb =
+      safeShadowVis <= 0 ? 0 : safeShadowVis ** mix(1, 1 - scatterTint[i] * 0.55, s);
     const diffFactor =
-      s === 0 ? keyTerm * safeShadowVis : mix(keyTerm * safeShadowVis, sssDiffTerm * shadowRgb, s);
+      s === 0 ? keyTerm * safeShadowVis : (keyTerm * sssAbsorb + sssScatter) * shadowRgb;
     const keyDiff = albedo[i] * keyLin[i] * diffFactor * keyIntensity * 0.92;
     const sssBack = albedo[i] * scatterTint[i] * keyLin[i] * transKey * thinMask * keyIntensity * s * 1.1;
     const keySpec = specTint[i] * keyLin[i] * specScale;
@@ -278,11 +274,9 @@ export function computeLightRamp(
   const Lrim = getWorldRimDir(lights);
   const Lback = getWorldBackDir(Lkey, Lrim);
 
-  const [sr, sg, sb] = rgbToNormalized(material.sssColor);
   const scene: PreparedScene = {
     albedo: toLinear(material.baseColor),
     specTint: toLinear(material.specColor),
-    scatterProfile: [clamp(sr, 0, 1), clamp(sg, 0, 1), clamp(sb, 0, 1)],
     sssLin: toLinear(material.sssColor),
     gloss: clamp(material.gloss, 0, 1),
     sssStrength: clamp(material.sssStrength, 0, 1),

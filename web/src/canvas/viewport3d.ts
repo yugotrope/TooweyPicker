@@ -79,12 +79,6 @@ const FRAGMENT_SHADER = /* glsl */ `
     return x / (vec3(1.0) + x * 0.24);
   }
 
-  vec3 softplus(vec3 x, vec3 sigma) {
-    vec3 s = max(sigma, vec3(1e-4));
-    vec3 t = x / s;
-    return s * (max(t, vec3(0.0)) + log(vec3(1.0) + exp(-abs(t))));
-  }
-
   float srgbChannelToLinear(float c) {
     return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4);
   }
@@ -181,7 +175,6 @@ const FRAGMENT_SHADER = /* glsl */ `
 
     vec3 albedo = toLinear(uBaseColor);
     vec3 specTint = toLinear(uSpecColor);
-    vec3 scatterProfile = clamp(uSssColor, vec3(0.0), vec3(1.0));
     vec3 scatterTint = toLinear(uSssColor);
     float s = clamp(uSssStrength, 0.0, 1.0);
     vec3 keyLin = toLinear(uKeyColor);
@@ -199,17 +192,23 @@ const FRAGMENT_SHADER = /* glsl */ `
       );
     #endif
 
-    // 1. Key Light (velvety studio diffuse + C∞ softplus RGB diffusion SSS + GGX specular)
+    // 1. Key Light (velvety studio diffuse + shadow-preserving Gaussian terminator SSS + GGX specular)
     vec3 Lkey = normalize(uKeyDir);
     float ndlRaw = dot(N, Lkey);
     float wrap = clamp(uKeySpread * 0.42, 0.0, 0.42);
     float ndlWrap = max((ndlRaw + wrap) / (1.0 + wrap), 0.0);
     float keyTerm = ndlWrap * smoothstep(-wrap - 0.08, -wrap + 0.22, ndlRaw);
     float shadowVis = mix(0.18, 1.0, keyShadow);
-    vec3 sigma = vec3(0.05 + wrap * 0.22) + scatterProfile * (s * 0.34);
-    vec3 sssDiffTerm = softplus(vec3(ndlRaw), sigma) / (vec3(1.0) + sigma * 0.35);
-    vec3 shadowRgb = pow(vec3(max(shadowVis, 1e-4)), mix(vec3(1.0), vec3(1.0) - scatterTint * 0.55, s));
-    vec3 diffFactor = mix(vec3(keyTerm * shadowVis), sssDiffTerm * shadowRgb, s);
+    float termCenter = -wrap * 0.25;
+    float dist = (ndlRaw - termCenter) / 0.22;
+    float gauss = exp(-dist * dist);
+    float shadowMask = smoothstep(-wrap - 0.12, -wrap + 0.18, ndlRaw);
+    vec3 sssScatter = scatterTint * (gauss * shadowMask * s * 0.32);
+    vec3 sssAbsorb = vec3(1.0) - (vec3(1.0) - scatterTint) * (gauss * shadowMask * s * 0.45);
+    vec3 shadowRgb = shadowVis <= 0.0
+      ? vec3(0.0)
+      : pow(vec3(shadowVis), mix(vec3(1.0), vec3(1.0) - scatterTint * 0.55, s));
+    vec3 diffFactor = (vec3(keyTerm) * sssAbsorb + sssScatter) * shadowRgb;
     vec3 keyDiff = albedo * keyLin * diffFactor * uKeyIntensity * 0.92;
 
     vec3 H = normalize(Lkey + V);

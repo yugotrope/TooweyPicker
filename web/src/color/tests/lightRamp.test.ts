@@ -142,6 +142,20 @@ describe('computeLightRamp', () => {
     expect(termL).toBeGreaterThan(coreL);
   });
 
+  it('never eats the core shadow even at Key 2.0, Spread 100%, SSS 100%', () => {
+    const skin = createDefaultPresets()[5]!;
+    const extremeKeyOnly: LightRig = {
+      ...skin.lights,
+      key: { ...skin.lights.key, intensity: 2.0, spread: 1.0 },
+      sky: { ...skin.lights.sky, intensity: 0 },
+      back: { ...skin.lights.back, intensity: 0 },
+      rim: { ...skin.lights.rim, intensity: 0 },
+    };
+    const off = computeLightRamp({ ...skin.material, sssStrength: 0 }, extremeKeyOnly, 'color', 4);
+    const full = computeLightRamp({ ...skin.material, sssStrength: 1 }, extremeKeyOnly, 'color', 4);
+    expect(full[3].rgb).toEqual(off[3].rgb);
+  });
+
   it('bleeds warm chromatic scatter into cast shadow penumbras while staying darker than lit', () => {
     const skin = createDefaultPresets()[5]!;
     const keyOnly: LightRig = {
