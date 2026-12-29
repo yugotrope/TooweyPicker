@@ -68,6 +68,7 @@ interface AppActions {
   applyValue: (L: number, rgb: RGB, commit: boolean) => void;
   applySliderColor: (rgb: RGB, hue: number, commit: boolean) => void;
   sampleColor: (rgb: RGB, commit: boolean) => void;
+  pickRampSwatch: (index: number, color: RGB) => void;
   pickMix: (rgb: RGB) => void;
   restorePreviousColor: () => void;
   selectTarget: (target: ColorTarget) => void;
@@ -208,6 +209,7 @@ export function createAppStore({ bridge, frame }: AppStoreDeps) {
           const before = gestureStart;
           gestureStart = null;
           set((state) => {
+            state.activeRampIndex = null;
             prepare?.(state);
             if (before) state.previousColor = before;
             setCurrentColor(state, rgb, edit);
@@ -218,6 +220,7 @@ export function createAppStore({ bridge, frame }: AppStoreDeps) {
 
         const receiveExternalColor = ({ r, g, b, ...picked }: PickedColor) => {
           set((state) => {
+            state.activeRampIndex = null;
             selectDirect(state);
             setCurrentColor(state, { r, g, b }, picked);
           });
@@ -225,6 +228,7 @@ export function createAppStore({ bridge, frame }: AppStoreDeps) {
 
         const showColorOfTarget = (state: AppData, target: ColorTarget) => {
           const color = getTargetColor(state, target);
+          state.activeRampIndex = null;
           state.activeTarget = target;
           state.saturationCache = resolveSaturation(
             color,
@@ -249,6 +253,7 @@ export function createAppStore({ bridge, frame }: AppStoreDeps) {
         const applyBaseColorFromCsp = ({ r, g, b, ...picked }: PickedColor) => {
           const rgb = { r, g, b };
           set((state) => {
+            state.activeRampIndex = null;
             const replaced = { ...getActiveMaterial(state).baseColor };
             setTargetColor(state, 'base', rgb);
             if (state.activeTarget === 'base' || state.activeTarget === 'direct') {
@@ -276,6 +281,7 @@ export function createAppStore({ bridge, frame }: AppStoreDeps) {
             return;
           }
           set((state) => {
+            state.activeRampIndex = null;
             state.selectedPresetIndex = index;
             if (state.presetPart !== 'light') {
               state.materials[state.activeMaterialSlot] = cloneMaterial(preset.material);
@@ -320,6 +326,11 @@ export function createAppStore({ bridge, frame }: AppStoreDeps) {
             }),
           applySliderColor: (rgb, hue, commit) => applyEdit(rgb, { commit, hue }),
           sampleColor: (rgb, commit) => applyEdit(rgb, { commit }, selectDirect),
+          pickRampSwatch: (index, color) =>
+            applyEdit(color, { commit: true }, (state) => {
+              selectDirect(state);
+              state.activeRampIndex = index;
+            }),
           pickMix: (rgb) =>
             applyEdit(rgb, { commit: true }, (state) => {
               // Editing a corner with its own mix would change the mix under the pointer.
@@ -446,11 +457,13 @@ export function createAppStore({ bridge, frame }: AppStoreDeps) {
           setPosterizeSteps: (posterizeSteps) => set({ posterizeSteps }),
           selectMaterial: (slot) =>
             set((state) => {
+              state.activeRampIndex = null;
               state.activeMaterialSlot = slot;
               refreshAfterSceneChange(state);
             }),
           swapMaterials: () =>
             set((state) => {
+              state.activeRampIndex = null;
               state.materials.reverse();
               refreshAfterSceneChange(state);
             }),

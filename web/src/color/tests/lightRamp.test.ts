@@ -1,0 +1,113 @@
+import { describe, expect, it } from 'vitest';
+import { rgbToOklab } from '../conversions';
+import { computeLightRamp } from '../lightRamp';
+import { type LightRig, type MaterialConfig, type PosterizeSteps, createDefaultPresets, createInitialState } from '../../state';
+
+function expectValidRgb(rgb: { r: number; g: number; b: number }, label: string) {
+  for (const ch of ['r', 'g', 'b'] as const) {
+    const v = rgb[ch];
+    expect(Number.isFinite(v), `${label}.${ch} finite`).toBe(true);
+    expect(Number.isInteger(v), `${label}.${ch} integer`).toBe(true);
+    expect(v, `${label}.${ch} >= 0`).toBeGreaterThanOrEqual(0);
+    expect(v, `${label}.${ch} <= 255`).toBeLessThanOrEqual(255);
+  }
+}
+
+describe('computeLightRamp', () => {
+  const initial = createInitialState();
+  const defaultMaterial = initial.materials[0];
+  const defaultLights = initial.lights;
+
+  it('returns 5 ordered swatches with valid 0..255 RGB values', () => {
+    const ramp = computeLightRamp(defaultMaterial, defaultLights, 'color', 4);
+    expect(ramp.map((s) => s.label)).toEqual([
+      'Highlight',
+      'Lit',
+      'Terminator',
+      'Core Shadow',
+      'Bounce',
+    ]);
+    for (const swatch of ramp) {
+      expectValidRgb(swatch.rgb, swatch.label);
+    }
+  });
+
+  it('progresses smoothly in lightness from Highlight down to Core Shadow on default studio lighting', () => {
+    for (const preset of createDefaultPresets()) {
+      if (!preset) continue;
+      const ramp = computeLightRamp(preset.material, preset.lights, 'color', 4);
+      const [highlight, lit, terminator, coreShadow] = ramp.map((s) => rgbToOklab(s.rgb).L);
+      expect(highlight, `${preset.name}: Highlight > Lit`).toBeGreaterThan(lit);
+      expect(lit, `${preset.name}: Lit > Terminator`).toBeGreaterThan(terminator);
+      expect(terminator, `${preset.name}: Terminator > Core Shadow`).toBeGreaterThan(coreShadow);
+    }
+  });
+
+  it('produces finite valid RGB with no NaN across degenerate and extreme light angles', () => {
+    const degenerateRigs: LightRig[] = [
+      { ...defaultLights, keyPos: { x: 0, y: 0, z: 1 } },
+      { ...defaultLights, keyPos: { x: 0, y: 0, z: -1 } },
+      { ...defaultLights, keyPos: { x: 0, y: 1, z: 0 } },
+      { ...defaultLights, keyPos: { x: 0, y: -1, z: 0 } },
+      { ...defaultLights, keyPos: { x: 0, y: 0, z: 0 } },
+      { ...defaultLights, keyPos: { x: 1, y: 0, z: 0 }, rimDir: { x: 0, y: 0, z: 0 } },
+      { ...defaultLights, keyPos: { x: 2, y: 2 }, rimAngle: Number.NaN },
+      {
+        ...defaultLights,
+        key: { color: { r: 255, g: 255, b: 255 }, intensity: 2, spread: 1 },
+        sky: { color: { r: 0, g: 0, b: 0 }, intensity: 0, spread: 0 },
+        back: { color: { r: 255, g: 0, b: 128 }, intensity: 2, spread: 0 },
+        rim: { color: { r: 255, g: 255, b: 255 }, intensity: 2, spread: 1 },
+      },
+    ];
+    const extremeMaterials: MaterialConfig[] = [
+      defaultMaterial,
+      { ...defaultMaterial, gloss: 0, sssStrength: 0 },
+      { ...defaultMaterial, gloss: 1, sssStrength: 1 },
+      { ...defaultMaterial, baseColor: { r: 0, g: 0, b: 0 }, specColor: { r: 0, g: 0, b: 0 } },
+      { ...defaultMaterial, baseColor: { r: 255, g: 255, b: 255 }, specColor: { r: 255, g: 255, b: 255 } },
+    ];
+
+    for (const rig of degenerateRigs) {
+      for (const mat of extremeMaterials) {
+        const ramp = computeLightRamp(mat, rig, 'color', 4);
+        expect(ramp).toHaveLength(5);
+        for (const swatch of ramp) expectValidRgb(swatch.rgb, swatch.label);
+      }
+    }
+  });
+
+  it('warms the Terminator swatch when sssStrength > 0', () => {
+    const skin = createDefaultPresets()[5]!;
+    const noSss = computeLightRamp({ ...skin.material, sssStrength: 0 }, skin.lights, 'color', 4);
+    const withSss = computeLightRamp({ ...skin.material, sssStrength: 0.7 }, skin.lights, 'color', 4);
+
+    const termOff = noSss[2].rgb;
+    const termOn = withSss[2].rgb;
+    expect(termOn.r).toBeGreaterThan(termOff.r);
+    expect(rgbToOklab(termOn).a).toBeGreaterThan(rgbToOklab(termOff).a);
+  });
+
+  it('produces zero-chroma grays when viewMode is value', () => {
+    const ramp = computeLightRamp(defaultMaterial, defaultLights, 'value', 4);
+    expect(ramp).toHaveLength(5);
+    for (const { rgb, label } of ramp) {
+      expectValidRgb(rgb, label);
+      expect(rgb.r, label).toBe(rgb.g);
+      expect(rgb.g, label).toBe(rgb.b);
+    }
+  });
+
+  it('quantizes lightness cleanly when viewMode is posterize', () => {
+    for (const steps of [3, 4, 5] as PosterizeSteps[]) {
+      const ramp = computeLightRamp(defaultMaterial, defaultLights, 'posterize', steps);
+      const allowedCenters = Array.from({ length: steps }, (_, i) => (i + 0.5) / steps);
+      for (const { rgb, label } of ramp) {
+        expectValidRgb(rgb, label);
+        const L = rgbToOklab(rgb).L;
+        const nearest = Math.min(...allowedCenters.map((c) => Math.abs(L - c)));
+        expect(nearest, `${label} (${steps} steps)`).toBeLessThan(0.02);
+      }
+    }
+  });
+});

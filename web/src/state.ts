@@ -61,6 +61,7 @@ interface MaterialPreset {
 
 export interface AppState {
   activeTarget: ColorTarget;
+  activeRampIndex: number | null;
   activeMaterialSlot: 0 | 1; // Mat 1 / Mat 2
   materials: [MaterialConfig, MaterialConfig];
   lights: LightRig;
@@ -298,6 +299,7 @@ export function createInitialState(): AppState {
   const first = presets[0]!;
   return {
     activeTarget: 'base',
+    activeRampIndex: null,
     activeMaterialSlot: 0,
     materials: [
       cloneMaterial(first.material),

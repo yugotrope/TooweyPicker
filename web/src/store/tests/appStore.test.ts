@@ -472,6 +472,51 @@ describe('scene', () => {
   });
 });
 
+describe('light ramp', () => {
+  it('picks a ramp swatch as a direct color, sets activeRampIndex, and syncs to CSP', () => {
+    const { get, bridge } = setup();
+    get().toggleLiveSync();
+    const originalBase = get().materials[0].baseColor;
+    expect(get().activeRampIndex).toBeNull();
+
+    get().pickRampSwatch(2, RED);
+    expect(get().activeRampIndex).toBe(2);
+    expect(get().activeTarget).toBe('direct');
+    expect(get().currentColor).toEqual(RED);
+    expect(get().materials[0].baseColor).toEqual(originalBase);
+    expect(bridge.pushColor).toHaveBeenCalledTimes(1);
+    expect(bridge.pushColor.mock.lastCall![0]).toEqual(RED);
+    expect(bridge.broadcastPickerColor).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears activeRampIndex on non-ramp edits, target switches, scene changes, and external colors', () => {
+    const actions: [string, (get: ReturnType<typeof setup>['get']) => void][] = [
+      ['applyColorToActiveTarget', (get) => get().applyColorToActiveTarget(BLUE, { commit: true })],
+      ['applyValue', (get) => get().applyValue(0.5, BLUE, true)],
+      ['applySliderColor', (get) => get().applySliderColor(BLUE, 220, true)],
+      ['sampleColor', (get) => get().sampleColor(BLUE, true)],
+      ['pickMix', (get) => get().pickMix(BLUE)],
+      ['restorePreviousColor', (get) => get().restorePreviousColor()],
+      ['selectTarget', (get) => get().selectTarget('key')],
+      ['selectMaterial', (get) => get().selectMaterial(1)],
+      ['swapMaterials', (get) => get().swapMaterials()],
+      ['choosePreset', (get) => get().choosePreset(2)],
+      ['receiveCspColor', (get) => get().receiveCspColor(BLUE)],
+      ['receivePopupColor', (get) => get().receivePopupColor({ source: 'popup', ...BLUE })],
+      ['receiveBaseColor', (get) => get().receiveBaseColor(BLUE)],
+      ['setBaseToCurrent', (get) => get().setBaseToCurrent()],
+    ];
+
+    for (const [name, run] of actions) {
+      const { get } = setup();
+      get().pickRampSwatch(1, RED);
+      expect(get().activeRampIndex, name).toBe(1);
+      run(get);
+      expect(get().activeRampIndex, name).toBeNull();
+    }
+  });
+});
+
 describe('connection button', () => {
   it('scans, waits while busy, and opens Settings once connected', () => {
     const { get, bridge } = setup();

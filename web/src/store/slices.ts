@@ -42,6 +42,14 @@ export const selectViewport = (s: AppData) => ({
   posterizeSteps: s.posterizeSteps,
 });
 
+export const selectLightRamp = (s: AppData) => ({
+  materials: s.materials,
+  activeMaterialSlot: s.activeMaterialSlot,
+  lights: s.lights,
+  viewMode: s.viewMode,
+  posterizeSteps: s.posterizeSteps,
+});
+
 export const selectWheel = onTabs(['wheel'], (s) => ({
   currentColor: s.currentColor,
   hueCache: s.hueCache,

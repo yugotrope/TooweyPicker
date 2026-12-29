@@ -557,3 +557,64 @@ describe('controls', () => {
     expect(get().viewMode).toBe('color');
   });
 });
+
+describe('light ramp', () => {
+  it('renders 5 swatches between Stage and TargetTabs with label + hex metadata', () => {
+    const { container } = mount();
+    const rampGroup = screen.getByRole('group', { name: 'Light ramp' });
+    const nav = screen.getByRole('navigation', { name: 'What to edit' });
+    const stageEl = container.querySelector('.viewport-canvas')!.closest('section, div')!;
+    expect(stageEl.compareDocumentPosition(rampGroup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(rampGroup.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const swatches = within(rampGroup).getAllByRole('button');
+    expect(swatches).toHaveLength(5);
+    const expectedLabels = ['Highlight', 'Lit', 'Terminator', 'Core Shadow', 'Bounce'];
+    swatches.forEach((btn, i) => {
+      const label = expectedLabels[i];
+      expect(btn.textContent).toBe('');
+      expect(btn.title).toMatch(new RegExp(`^${label} — #[0-9A-F]{6}$`));
+      expect(btn.getAttribute('aria-label')).toMatch(new RegExp(`^${label} #[0-9A-F]{6}$`));
+      expect(btn.style.backgroundColor).toMatch(/^rgb\(/);
+      expect(btn.getAttribute('aria-pressed')).toBe('false');
+    });
+  });
+
+  it('picks the swatch color on click, marks it pressed, and syncs to CSP', () => {
+    const { get, bridge } = mount();
+    const rampGroup = screen.getByRole('group', { name: 'Light ramp' });
+    const swatches = within(rampGroup).getAllByRole('button');
+
+    act(() => swatches[2].click());
+    expect(swatches[2].getAttribute('aria-pressed')).toBe('true');
+    expect(swatches[0].getAttribute('aria-pressed')).toBe('false');
+    expect(get().activeTarget).toBe('direct');
+    expect(get().activeRampIndex).toBe(2);
+    expect(bridge.pushColor).toHaveBeenCalledTimes(1);
+    expect(swatches[2].style.backgroundColor).toBe(css(get().currentColor));
+
+    click('Base');
+    expect(swatches[2].getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('moves focus between swatches with ArrowLeft and ArrowRight', () => {
+    mount();
+    const rampGroup = screen.getByRole('group', { name: 'Light ramp' });
+    const swatches = within(rampGroup).getAllByRole('button');
+
+    act(() => swatches[0].focus());
+    expect(document.activeElement).toBe(swatches[0]);
+
+    act(() => press(swatches[0], 'ArrowRight'));
+    expect(document.activeElement).toBe(swatches[1]);
+
+    act(() => press(swatches[1], 'ArrowLeft'));
+    expect(document.activeElement).toBe(swatches[0]);
+
+    act(() => press(swatches[0], 'ArrowLeft'));
+    expect(document.activeElement).toBe(swatches[4]);
+
+    act(() => press(swatches[4], 'ArrowRight'));
+    expect(document.activeElement).toBe(swatches[0]);
+  });
+});
