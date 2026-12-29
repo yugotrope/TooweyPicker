@@ -38,6 +38,8 @@ export const selectViewport = (s: AppData) => ({
   customModelActive: s.customModelActive,
   importCount: s.importCount,
   blurViewport: s.blurViewport,
+  viewMode: s.viewMode,
+  posterizeSteps: s.posterizeSteps,
 });
 
 export const selectWheel = onTabs(['wheel'], (s) => ({

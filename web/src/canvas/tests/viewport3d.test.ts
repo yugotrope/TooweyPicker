@@ -337,3 +337,41 @@ it('updates uSssColor and uSssStrength uniforms from the active material', () =>
   expect(mat!.uniforms.uSssColor.value.z).toBeCloseTo(44 / 255);
   expect(mat!.uniforms.uSssStrength.value).toBeCloseTo(0.45);
 });
+
+it('updates uViewMode and uPosterizeSteps uniforms and keeps preset thumbnails in color mode', () => {
+  const { create } = mount();
+  const viewport = create();
+  const [renderer] = FakeRenderer.made;
+
+  const findMat = (scene: THREE.Scene): THREE.ShaderMaterial | null => {
+    let found: THREE.ShaderMaterial | null = null;
+    scene.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (mesh.isMesh && mesh.material instanceof THREE.ShaderMaterial) {
+        found = mesh.material;
+      }
+    });
+    return found;
+  };
+
+  viewport.update(stateWith({ viewMode: 'color', posterizeSteps: 4 }));
+  let primaryMat = findMat(renderer.render.mock.lastCall![0] as THREE.Scene);
+  expect(primaryMat!.uniforms.uViewMode.value).toBe(0);
+  expect(primaryMat!.uniforms.uPosterizeSteps.value).toBe(4);
+
+  viewport.update(stateWith({ viewMode: 'value', posterizeSteps: 4 }));
+  primaryMat = findMat(renderer.render.mock.lastCall![0] as THREE.Scene);
+  expect(primaryMat!.uniforms.uViewMode.value).toBe(1);
+
+  const state = stateWith({ viewMode: 'posterize', posterizeSteps: 5 });
+  viewport.update(state);
+  primaryMat = findMat(renderer.render.mock.lastCall![0] as THREE.Scene);
+  expect(primaryMat!.uniforms.uViewMode.value).toBe(2);
+  expect(primaryMat!.uniforms.uPosterizeSteps.value).toBe(5);
+
+  viewport.renderPresetThumbnail(state.materials[0], state.lights, 48);
+  const thumbMat = findMat(renderer.render.mock.lastCall![0] as THREE.Scene);
+  expect(thumbMat).not.toBeNull();
+  expect(thumbMat).not.toBe(primaryMat);
+  expect(thumbMat!.uniforms.uViewMode.value).toBe(0);
+});

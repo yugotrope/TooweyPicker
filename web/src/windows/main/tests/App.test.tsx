@@ -521,4 +521,39 @@ describe('controls', () => {
     expect(get().currentColor).toEqual(RED);
     expect(bridge.pushColor).toHaveBeenCalledTimes(1);
   });
+
+  it('toggles Value and Posterize view modes and shows step buttons only in Posterize', () => {
+    const { get } = mount();
+    const stepsGroup = () => screen.getByRole('group', { name: 'Posterize steps', hidden: true });
+    expect([isPressed('Value'), isPressed('Posterize'), isShown(stepsGroup())]).toEqual([
+      false, false, false,
+    ]);
+
+    click('Value');
+    expect([isPressed('Value'), isPressed('Posterize'), isShown(stepsGroup())]).toEqual([
+      true, false, false,
+    ]);
+    expect(get().viewMode).toBe('value');
+
+    click('Posterize');
+    expect([isPressed('Value'), isPressed('Posterize'), isShown(stepsGroup())]).toEqual([
+      false, true, true,
+    ]);
+    expect(get().viewMode).toBe('posterize');
+    expect(isPressed('4')).toBe(true);
+
+    click('3');
+    expect(get().posterizeSteps).toBe(3);
+    expect([isPressed('3'), isPressed('4'), isPressed('5')]).toEqual([true, false, false]);
+
+    click('5');
+    expect(get().posterizeSteps).toBe(5);
+    expect(isPressed('5')).toBe(true);
+
+    click('Posterize');
+    expect([isPressed('Value'), isPressed('Posterize'), isShown(stepsGroup())]).toEqual([
+      false, false, false,
+    ]);
+    expect(get().viewMode).toBe('color');
+  });
 });

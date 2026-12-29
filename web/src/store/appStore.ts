@@ -29,6 +29,7 @@ import {
   type ColorTarget,
   type LightRig,
   type ModelType,
+  type PosterizeSteps,
   type WheelShape,
   cloneMaterial,
   cloneRig,
@@ -93,6 +94,8 @@ interface AppActions {
   customModelLoaded: (name: string) => void;
   toggleAnglePad: () => void;
   toggleBlur: () => void;
+  toggleViewMode: (mode: 'value' | 'posterize') => void;
+  setPosterizeSteps: (steps: PosterizeSteps) => void;
   selectMaterial: (slot: 0 | 1) => void;
   swapMaterials: () => void;
 
@@ -436,6 +439,11 @@ export function createAppStore({ bridge, frame }: AppStoreDeps) {
           },
           toggleAnglePad: () => set({ anglePadOpen: !get().anglePadOpen }),
           toggleBlur: () => set({ blurViewport: !get().blurViewport }),
+          toggleViewMode: (mode) =>
+            set((state) => {
+              state.viewMode = state.viewMode === mode ? 'color' : mode;
+            }),
+          setPosterizeSteps: (posterizeSteps) => set({ posterizeSteps }),
           selectMaterial: (slot) =>
             set((state) => {
               state.activeMaterialSlot = slot;

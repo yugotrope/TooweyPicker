@@ -445,6 +445,31 @@ describe('scene', () => {
     get().setStripValue('intensity', 1.9);
     expect(get().lights.key.intensity).toBe(1.9);
   });
+
+  it('toggles Value and Posterize mutually exclusively and updates posterize steps', () => {
+    const { get } = setup();
+    expect(get().viewMode).toBe('color');
+    expect(get().posterizeSteps).toBe(4);
+
+    get().toggleViewMode('value');
+    expect(get().viewMode).toBe('value');
+
+    get().toggleViewMode('posterize');
+    expect(get().viewMode).toBe('posterize');
+
+    get().toggleViewMode('posterize');
+    expect(get().viewMode).toBe('color');
+
+    get().toggleViewMode('value');
+    expect(get().viewMode).toBe('value');
+    get().toggleViewMode('value');
+    expect(get().viewMode).toBe('color');
+
+    get().setPosterizeSteps(3);
+    expect(get().posterizeSteps).toBe(3);
+    get().setPosterizeSteps(5);
+    expect(get().posterizeSteps).toBe(5);
+  });
 });
 
 describe('connection button', () => {

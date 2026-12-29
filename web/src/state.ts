@@ -18,6 +18,8 @@ export type ColorTarget =
   | 'direct';
 
 export type ModelType = 'sphere' | 'planar';
+export type ViewportViewMode = 'color' | 'value' | 'posterize';
+export type PosterizeSteps = 3 | 4 | 5;
 export type WheelShape = 'triangle' | 'square';
 export type PickerMode = 'wheel' | 'luma';
 
@@ -74,6 +76,8 @@ export interface AppState {
   lockedOklabL: number;
   liveSync: boolean;
   blurViewport: boolean;
+  viewMode: ViewportViewMode;
+  posterizeSteps: PosterizeSteps;
   model: ModelType;
   /** An imported model is displayed instead of the built-in `model`. */
   customModelActive: boolean;
@@ -315,6 +319,8 @@ export function createInitialState(): AppState {
     lockedOklabL: 0.55,
     liveSync: true,
     blurViewport: false,
+    viewMode: 'color',
+    posterizeSteps: 4,
     model: 'sphere',
     customModelActive: false,
     modelRotation: { yaw: 0, pitch: 0 },
